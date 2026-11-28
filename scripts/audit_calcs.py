@@ -78,6 +78,8 @@ def main():
         ok = min(abs(rr - o), abs(rr - o_from)) < 0.003 or min(o, o_from) - 0.003 <= rr <= max(o, o_from) + 0.003
         result(ok, f"bill to {b['to']}: rebate is {rr * 100:.1f}% of the electricity line, money.py says {o * 100:.1f}%", warn=True)
         credit = sum(k * r for k, r in b["credit"].values())
+        if (dt.date.fromisoformat(b["to"]) - dt.date.fromisoformat(b["from"])).days < 20:
+            continue  # a short bill's prorated fixed charge isn't what the model is for (and it isn't fitted on them)
         r = rates(b["to"][:7])
         base = b["electricity"] + credit + r["perKwh"] * b["generated"]
         result(abs(pct(money.HST * base, b["hst"])) < 2, f"bill to {b['to']}: HST as modelled is {pct(money.HST * base, b['hst']):+.1f}% from the bill", warn=True)
@@ -106,7 +108,8 @@ def main():
         if m["saved"] is not None and m["saved"] < 0 and (m["prod"] or 0) > 10:
             bad["solar saved something in a month it made power"].append(ym)
         b = next((x for x in solar_bills if x["to"][:7] == ym), None)
-        if b and abs(m["grid"] - (b["due"] - b.get("previous", 0))) > 0.011:
+        # every bill that ended in the month counts (a month can hold the last bill before solar too)
+        if b and abs(m["grid"] - sum(x["due"] - x.get("previous", 0) for x in bills if x["to"][:7] == ym)) > 0.011:
             bad["a billed month shows the bill"].append(ym)
         days = [d for d in hydro if d.startswith(ym)]
         if not b and len(days) >= 25 and m["imp"] is not None and abs(m["imp"] - round(sum(hydro[d][0] for d in days), 1)) > 0.11:
@@ -145,7 +148,6 @@ def main():
     result(not neg, f"meter days with a negative reading: {len(neg)}")
 
     # 7. Now's totals are the days added up
-    today = dt.datetime.now(TZ).date()
     td = solar.get("todayDate")
     if td:
         ym, y = td[:7], td[:4]
