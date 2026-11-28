@@ -1,0 +1,33 @@
+name: Check the calculations
+
+# The arithmetic checks with made-up numbers (scripts/test_calcs.py), then the real data against
+# the bills (scripts/audit_calcs.py). The logs are public, so the audit prints only pass or fail
+# and percentages. A failure emails you, like any failed run.
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/**", "web/app.js", ".github/workflows/audit.yml"]
+  schedule:
+    - cron: "41 13 * * 1"  # Mondays, 9:41 am Toronto in summer
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install openpyxl cryptography holidays astral
+      - name: The arithmetic, with made-up numbers
+        run: python scripts/test_calcs.py
+      - name: The real data, against the bills
+        if: always()
+        run: python scripts/audit_calcs.py
+        env:
+          SITE_PASSPHRASE: ${{ secrets.SITE_PASSPHRASE }}
+          PAGES_URL: https://davidanthonyalleyne-dot.github.io/home-solar/

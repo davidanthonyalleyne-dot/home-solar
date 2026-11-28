@@ -21,16 +21,21 @@ with the same rules so modelling error doesn't leak into the saving.
 """
 import datetime as dt
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 
-# Ontario Regulated Price Plan, $/kWh: (from date, off, mid, on)
+TORONTO = ZoneInfo("America/Toronto")
+
+# Ontario Regulated Price Plan, $/kWh: (from date, off, mid, on). The OEB sets them each Nov 1;
+# add the new row when it announces them (mid October). scripts/test_calcs.py fails once a row is overdue.
 TOU_PRICES = [
     ("2022-11-01", 0.074, 0.102, 0.151),
     ("2023-11-01", 0.087, 0.122, 0.182),
     ("2024-11-01", 0.076, 0.122, 0.158),
     ("2025-11-01", 0.098, 0.157, 0.203),
+    ("2026-11-01", 0.091, 0.146, 0.189),
 ]
 # Ontario Electricity Rebate as a share of pre-tax charges, by period (checked against the bills)
-OER = [("2022-11-01", 0.117), ("2023-11-01", 0.193), ("2024-11-01", 0.131), ("2025-11-01", 0.235)]
+OER = [("2022-11-01", 0.117), ("2023-11-01", 0.193), ("2024-11-01", 0.131), ("2025-11-01", 0.235), ("2026-11-01", 0.157)]
 HST = 0.13
 
 
@@ -177,6 +182,7 @@ def build_money(hydro, solar_daily, intervals, bills, grid_monthly, today):
     # time-of-use split of bought and sent-back kWh, from hourly readings
     split = defaultdict(lambda: {"imp": defaultdict(float), "exp": defaultdict(float)})
     for t, (imp, exp) in intervals.items():
+        t = t.astimezone(TORONTO) if t.tzinfo else t  # readings are keyed in UTC; prices go by Toronto time
         s = split[t.strftime("%Y-%m")]
         p = tou_period(t)
         s["imp"][p] += imp

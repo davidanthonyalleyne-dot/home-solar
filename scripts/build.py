@@ -103,6 +103,7 @@ def read_hydro():
     """
     EST = dt.timezone(dt.timedelta(hours=-5))
     by_day, by_interval = {}, {}
+    STEPS.clear()
     files = sorted(glob.glob(str(ROOT / "data/hydro/*.xlsx")) + glob.glob(str(ROOT / "data/hydro/*.csv"))
                    + glob.glob(str(ROOT / "data/hydro/*.enc")))
     import tempfile
@@ -148,8 +149,11 @@ def read_hydro():
             if step is None and (t.hour or t.minute):
                 step = 60  # times within the day without a header saying so: treat as hourly
             if step:
-                start = (t.replace(tzinfo=EST) - dt.timedelta(minutes=step)).astimezone(TZ)
+                # kept in UTC: in local time the hour the clocks go back happens twice, and two
+                # Toronto times on that day compare equal, so one of them would overwrite the other
+                start = (t.replace(tzinfo=EST) - dt.timedelta(minutes=step)).astimezone(dt.timezone.utc)
                 by_interval[start] = (sum(imps), sum(exps))
+                STEPS[start] = step
             else:
                 by_day[t.date().isoformat()] = (sum(imps), sum(exps))
             n += 1
@@ -157,13 +161,13 @@ def read_hydro():
         log(f"hydro: {Path(f).name}: {n} {kind} readings" if imp_cols is not None else f"hydro: {Path(f).name}: no Delivered/Received columns found, skipped")
     from_intervals = defaultdict(lambda: [0.0, 0.0, 0])
     for t, (imp, exp) in by_interval.items():
-        x = from_intervals[t.date().isoformat()]
-        x[0] += imp; x[1] += exp; x[2] += 1
+        x = from_intervals[t.astimezone(TZ).date().isoformat()]
+        x[0] += imp; x[1] += exp; x[2] += STEPS.get(t, 60)
     global HYDRO_INTERVALS
     HYDRO_INTERVALS = by_interval
     daily = {d: [v[0], v[1]] for d, v in by_day.items()}
     for d, (imp, exp, count) in from_intervals.items():
-        if d not in daily or count >= 20:  # a nearly complete day of intervals beats a daily total
+        if d not in daily or count >= 20 * 60:  # 20+ hours of intervals beat a daily total (count is minutes covered)
             daily[d] = [imp, exp]
     return dict(sorted(daily.items()))
 
@@ -615,6 +619,7 @@ def read_solaredge(prev):
                 "to": _instant(now)})
             solar["lifetimeBase"] = round(sum(v for _, v in _series(body) if v) / 1000, 1)
             solar["lifetimeBaseToday"] = solar["daily"].get(today.isoformat(), 0)
+            solar["lifetimeBaseDate"] = today.isoformat()
 
             for key, fn in (("equipment", lambda: parse_equipment(api_get(access, f"/sites/{SITE}/devices", {"types": ["INVERTER", "OPTIMIZER"]}))),
                             ("benefits", lambda: _flat_numbers(api_get(access, f"/sites/{SITE}/environmental-benefits", {"unit": "METRIC"})))):
@@ -735,9 +740,19 @@ def read_solaredge(prev):
     ym, y = today.strftime("%Y-%m"), str(today.year)
     solar["month"] = round(sum(v for k, v in daily.items() if k.startswith(ym)), 1)
     solar["year"] = round(sum(v for k, v in daily.items() if k.startswith(y)), 1)
-    solar["lifetime"] = round(solar.get("lifetimeBase", 0) - solar.get("lifetimeBaseToday", 0) + daily.get(today.isoformat(), 0), 1)
+    solar["lifetime"] = lifetime_of(solar, today)
     log(f"solaredge: {CALLS} API calls ({', '.join(k for k, v in need.items() if v)}); {cr['used']} of {SE_CREDITS} credits this month, live every {every:.0f} min")
     return solar, False
+
+
+def lifetime_of(solar, today):
+    """Lifetime kWh: SolarEdge's year totals as of the last history fetch, plus every day since.
+    That fetch counted its own day only so far, so that part is swapped for the day's latest figure.
+    (Adding only today's figure lost the whole of yesterday between midnight and the next fetch.)"""
+    daily = solar.get("daily") or {}
+    base_day = solar.get("lifetimeBaseDate") or today.isoformat()
+    since = sum(v or 0 for k, v in daily.items() if base_day <= k <= today.isoformat())
+    return round(solar.get("lifetimeBase", 0) - solar.get("lifetimeBaseToday", 0) + since, 1)
 
 
 # ---------- weather (Open-Meteo, free, no key) ----------
@@ -809,6 +824,8 @@ def read_weather(prev):
         rows = _daily_rows(body)
         tomorrow = (today + dt.timedelta(days=1)).isoformat()
         w["tomorrow"] = [tomorrow] + rows.pop(tomorrow) if tomorrow in rows else None
+        # the forecast service's figures win for the last two weeks, so the sunlight that today's
+        # expected solar is learned from comes from the same models as today's forecast
         daily.update({k: v for k, v in rows.items() if k <= today.isoformat()})
         c = body.get("current") or {}
         if c.get("temperature_2m") is not None:
@@ -1137,8 +1154,9 @@ def thermostat_days(thermo, solar):
             quiet = [i for i in range(10, 17) if (hp[i] or 0) + (aux[i] or 0) <= 2 and ins[i] is not None and setp[i] is not None
                      and ins[i] >= setp[i] + 0.5 and (sol[i] or 0) >= 0.5]
             if len(quiet) >= 2:
-                top = max(ins[i] for i in quiet)
-                notes.append({"kind": "sun", "text": f"From {_hour_name(quiet[0])} to {_hour_name(quiet[-1] + 1)} the heat stayed off while the house rose to **{top:.1f}°, {top - setp[quiet[0]]:.1f}° over the set point**. That's the sun through the windows."})
+                ti = max(quiet, key=lambda i: ins[i])
+                top = ins[ti]
+                notes.append({"kind": "sun", "text": f"From {_hour_name(quiet[0])} to {_hour_name(quiet[-1] + 1)} the heat stayed off while the house rose to **{top:.1f}°, {top - setp[ti]:.1f}° over the set point**. That's the sun through the windows."})
         # 3. how fast the house loses heat: the longest stretch of 3+ hours with no heating, indoors falling
         best = None
         i = 0
@@ -1332,7 +1350,7 @@ def insight_alerts(money, solar, hydro, weather, today):
             w = wx.get(d)
             why = f" It got down to {_deg(w[1])}." if w and w[1] is not None and w[1] <= -5 else (" It wasn't especially cold, so something else was running." if w else "")
             out.append(("winter", f"winter-{d}", f"Heavy use on {day:%b} {day.day}",
-                        f"The house used {hydro[d][0]:.0f} kWh, {round((ratio - 1) * 100)}% more than a usual day lately ({usual:.0f} kWh).{why}"))
+                        f"The house drew {hydro[d][0]:.0f} kWh from the grid, {round((ratio - 1) * 100)}% more than a usual day lately ({usual:.0f} kWh).{why}"))
     return out
 
 
@@ -1653,6 +1671,7 @@ def main():
 SITE = ""
 PREV_SALT = None
 HYDRO_INTERVALS = {}
+STEPS = {}  # minutes covered by each interval reading
 
 if __name__ == "__main__":
     main()

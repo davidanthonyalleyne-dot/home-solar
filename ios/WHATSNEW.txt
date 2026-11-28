@@ -1,5 +1,6 @@
-What's new in 1.11.1
-- The day view's inside and outside charts are now one Temperatures chart: inside, the thermostat setting and outside on the same scale.
-- Each line is labelled once at its right end, so labels no longer sit on top of the lines.
-- Touch and drag across the chart to read inside, set point and outside for any hour.
-- "Show as table" lists all three every two hours.
+What's new in 1.11.2
+- November 2026 is now priced at the new Ontario rates (9.1, 14.6 and 18.9 cents) and the 15.7% Ontario Electricity Rebate. It had been using last winter's.
+- Lifetime solar no longer drops between midnight and 5 am.
+- The meter's extra hour on the night the clocks go back is now counted.
+- Backup heat cost and "one degree cooler" use what one more kWh costs, not the average including the fixed monthly charge.
+- CO2 avoided uses Ontario's current grid average, about 70 g per kWh.

@@ -961,8 +961,8 @@
       <svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Solar generation by month and year">${g}</svg>
       <p class="sub">Tap a month to open it.</p></section>`;
   }
-  // Ontario's grid is mostly nuclear and hydro: about 30 g of CO2 per kWh
-  const CO2_KG = 0.03, EV_KWH_100KM = 25;
+  // Ontario's grid averaged about 74 g of CO2 per kWh in 2024 (The Atmospheric Fund), up as gas plants ran more
+  const CO2_KG = 0.07, EV_KWH_100KM = 25;
   const lifetimeKwh = () => solar() ? (solar().lifetime || Object.values(solar().daily).reduce((a, v) => a + (v || 0), 0)) : 0;
   const co2Line = () => lifetimeKwh() ? `<p class="co2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4-3-7-6.5-7-10.5A7 7 0 0 1 12 3a7 7 0 0 1 7 7.5c0 4-3 7.5-7 10.5z"/><path d="M12 21V10M12 14l-3-2.5M12 12l3-2.5"/></svg>Avoided about ${fmt(Math.round(lifetimeKwh() * CO2_KG / 10) * 10)} kg of CO₂ since ${esc(solar().installed ? solar().installed.slice(0, 4) : "install")}</p>` : "";
   function energyView() {
@@ -1000,9 +1000,10 @@
       return { d, heat: v[0] || 0, aux: v[1] || 0, cool: v[2] || 0, fan: v[3] || 0, set: v[4], inside: v[5], out, grid: h ? h[0] : null };
     });
     const hs = state.data.system && state.data.system.heating, auxKw = (hs && hs.backupHeat && hs.backupHeat.kw) || 7.5;
-    // what a kWh from the grid cost on average over the same months
-    const ms = Object.entries(M()).filter(([k, m]) => k >= from.slice(0, 7) && k <= last.slice(0, 7) && m.grid != null && m.imp);
-    const rate = ms.length ? ms.reduce((a, [, m]) => a + m.grid, 0) / ms.reduce((a, [, m]) => a + m.imp, 0) : 0.15;
+    // what one more kWh from the grid cost over the same months: the energy price plus the per-kWh
+    // delivery and regulatory charges, with HST and less the rebate (the fixed monthly charge doesn't grow)
+    const ms = Object.entries(M()).filter(([k, m]) => k >= from.slice(0, 7) && k <= last.slice(0, 7) && m.avoidedRate != null && m.imp);
+    const rate = ms.length ? ms.reduce((a, [, m]) => a + m.avoidedRate * m.imp, 0) / ms.reduce((a, [, m]) => a + m.imp, 0) : 0.15;
     return { days, from, last, auxKw, rate };
   }
   function climateView() {

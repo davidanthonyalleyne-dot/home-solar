@@ -251,8 +251,9 @@ extension SolarDB {
         }
         let hs = ((json["system"] as? [String: Any])?["heating"] as? [String: Any])?["backupHeat"] as? [String: Any]
         let auxKw = (hs?["kw"] as? NSNumber)?.doubleValue ?? 7.5
-        let ms = money.keys.filter { $0 >= String(from.prefix(7)) && $0 <= String(last.prefix(7)) && num($0, "grid") != nil && (num($0, "imp") ?? 0) > 0 }
-        let rate = ms.isEmpty ? 0.15 : ms.reduce(0) { $0 + (num($1, "grid") ?? 0) } / ms.reduce(0) { $0 + (num($1, "imp") ?? 0) }
+        // what one more kWh from the grid cost: energy, per-kWh delivery and regulatory, HST, less the rebate
+        let ms = money.keys.filter { $0 >= String(from.prefix(7)) && $0 <= String(last.prefix(7)) && num($0, "avoidedRate") != nil && (num($0, "imp") ?? 0) > 0 }
+        let rate = ms.isEmpty ? 0.15 : ms.reduce(0) { $0 + (num($1, "avoidedRate") ?? 0) * (num($1, "imp") ?? 0) } / ms.reduce(0) { $0 + (num($1, "imp") ?? 0) }
         return (days, auxKw, rate)
     }
 }

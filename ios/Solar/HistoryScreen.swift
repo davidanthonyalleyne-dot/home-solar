@@ -175,7 +175,7 @@ struct CO2Line: View {
         if db.lifetime > 0 {
             HStack(spacing: 8) {
                 Image(systemName: "leaf").foregroundStyle(.secondary)
-                Text("Avoided about \(MonthMath.fmt((db.lifetime * 0.03 / 10).rounded() * 10)) kg of CO₂ since \(String((db.installed ?? "install").prefix(4)))")
+                Text("Avoided about \(MonthMath.fmt((db.lifetime * 0.07 / 10).rounded() * 10)) kg of CO₂ since \(String((db.installed ?? "install").prefix(4)))")
             }
             .font(.system(.subheadline)).foregroundStyle(.secondary)
         }
