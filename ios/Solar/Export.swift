@@ -308,7 +308,7 @@ struct ExportPage: View {
         }
         Section {
             Toggle("Solar generated", isOn: $o.solar)
-            Toggle("Grid: bought, sent back, used at home", isOn: $o.grid)
+            Toggle("Grid in, grid out, home use", isOn: $o.grid)
             Toggle("Bills and savings", isOn: $o.money)
             Toggle("Weather", isOn: $o.weather)
             Toggle("Heating and cooling", isOn: $o.heating).disabled(!db.hasClimate)

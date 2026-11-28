@@ -81,15 +81,15 @@ struct CostView: View {
                     BigStat(label: "Saved by solar", value: MonthMath.dollars(saved), size: long ? 36 : 44, sun: true)
                 }
                 SplitBar(a: grid, b: max(0, saved)).padding(.top, 18)
-                (Text("Solar has taken about ") + Text("\(MonthMath.pct(saved, grid + saved))%").fontWeight(.bold) + Text(" off what power would have cost."))
+                (Text("Solar reduced power costs by ") + Text("\(MonthMath.pct(saved, grid + saved))%").fontWeight(.bold) + Text("."))
                     .font(.system(.body)).padding(.top, 14)
                 if missing > 0 {
                     Text("\(missing) month\(missing > 1 ? "s" : "") with no meter data or bill \(missing > 1 ? "aren't" : "isn't") counted.")
                         .font(.system(.footnote)).foregroundStyle(.secondary).padding(.top, 6)
                 }
 
-                (Text("Cost each month, from the ") + Text("grid").fontWeight(.semibold).foregroundColor(.primary)
-                 + Text(" and saved by ") + Text("solar").fontWeight(.semibold).foregroundColor(SK.sunColor) + Text(". Same scale every year."))
+                (Text("Paid to the ") + Text("grid").fontWeight(.semibold).foregroundColor(.primary)
+                 + Text(" and saved by ") + Text("solar").fontWeight(.semibold).foregroundColor(SK.sunColor) + Text(", each month."))
                     .font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary).padding(.top, 28)
                 YearRows(db: db, kind: .cost, openMonth: openMonth).padding(.top, 10)
                 Text("Paler bars are estimates. Tap a month to open it.").font(.system(.footnote)).foregroundStyle(.secondary).padding(.top, 6)
@@ -324,7 +324,7 @@ struct EnergyView: View {
                         .presentationCompactAdaptation(.popover)
                 }
             }
-            Text("kWh generated each month, with the year's total. Same scale every year.")
+            Text("kWh generated each month, with yearly totals.")
                 .font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary).padding(.top, 24)
             YearRows(db: db, kind: .energy, openMonth: openMonth).padding(.top, 10)
             Text("Tap a month to open it.").font(.system(.footnote)).foregroundStyle(.secondary).padding(.top, 6)

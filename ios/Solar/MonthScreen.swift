@@ -341,7 +341,6 @@ struct Facts: View {
         let days = db.monthDays(ym), cur = db.stats(ym)
         let all = db.months, i = all.firstIndex(of: ym) ?? 0
         let prev = i > 0 ? db.stats(all[i - 1]) : nil, pn = prev.map { MonthMath.monthName($0.ym) } ?? ""
-        let mo = Int(ym.suffix(2)) ?? 1
         var out: [(Int, String)] = []
         let today = SK.day(Date())
 
@@ -358,28 +357,27 @@ struct Facts: View {
         if perf.count >= 7 {
             let act = perf.reduce(0) { $0 + ($1.0.prod ?? 0) }, ex = perf.reduce(0) { $0 + $1.1 }, p = MonthMath.pct(act, ex)
             let weak = perf.filter { $0.1 >= 8 && ($0.0.prod ?? 0) < 0.6 * $0.1 && (db.w($0.0.d, 5) ?? 0) <= 0 }
-            let overall = p >= 95 ? "Overall your solar output matched the available sunshine."
+            let overall = p >= 95 ? "Output matched available sunshine"
                 : p >= 85 ? "Overall your solar output was a little under the available sunshine, at **\(p)%**."
                 : "Overall your solar output fell short of the available sunshine, at !!\(p)%!!."
             let names = weak.prefix(3).map { MonthMath.shortDay($0.0.d) }, more = weak.count - names.count
             let list = more > 0 ? "\(names.joined(separator: ", ")) and \(more) more \(more == 1 ? "day" : "days")"
                 : names.count > 1 ? "\(names.dropLast().joined(separator: ", ")) and \(names.last!)" : names.first ?? ""
-            out.append((p < 85 ? 1 : 4, overall + (weak.isEmpty ? "" : " \(list) underperformed.")))
+            out.append((p < 85 ? 1 : 4, p >= 95 ? overall + (weak.isEmpty ? "" : ", except \(list)") + "." : overall + (weak.isEmpty ? "" : " \(list) underperformed.")))
         }
         let curUse = cur.home ?? cur.imp
         let prevUse = prev.flatMap { cur.home != nil ? $0.home : $0.imp }
         if let c0 = curUse, let p0 = prevUse, p0 > 0 {
-            let c = MonthMath.change(c0, p0), what = cur.home != nil ? "Home use" : "Grid use"
+            let c = MonthMath.change(c0, p0)
             if abs(c) >= 5 {
-                let extra = c > 15 && mo >= 9 ? " Heating has started." : c < -15 && mo <= 6 ? " Less heating as it warms up." : ""
-                out.append((2, "\(what) \(c > 0 ? "rose" : "fell") **\(abs(c))%** on \(pn), to **\(MonthMath.fmt(c0))** kWh a day.\(extra)"))
+                out.append((2, "\(MonthMath.monthName(cur.ym)) usage \(c > 0 ? "up" : "down") by **\(abs(c))%**."))
             } else {
-                out.append((6, "\(what) held steady at **\(MonthMath.fmt(c0))** kWh a day."))
+                out.append((6, "\(cur.home != nil ? "Home use" : "Grid use") held steady at **\(MonthMath.fmt(c0))** kWh a day."))
             }
         }
         if let cv = cur.cover {
             let p = prev?.cover
-            out.append((3, "Solar covered **\(cv)%** of the house\(p != nil && p != cv ? ", \(cv > p! ? "up" : "down") from \(p!)%" : "")."))
+            out.append((3, "Solar covered **\(cv)%** of use\(p != nil && p != cv ? ", \(cv > p! ? "up" : "down") from \(p!)%" : "")."))
         }
         let ly = "\((Int(ym.prefix(4)) ?? 0) - 1)\(ym.dropFirst(4))", lys = db.stats(ly)
         if let cp = cur.prod, let lp = lys.prod, lp > 0, lys.t.pDays >= 20 {

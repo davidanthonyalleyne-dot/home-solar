@@ -212,7 +212,7 @@ struct SettingsPage: View {
                 if let c = p["count"] { row("Panels", "\(c) × \(p["model"] ?? ""), \(p["watts"] ?? "") W") }
                 if strings.count > 1 { row("Wiring", "\(strings.count) strings, \(strings.dropLast().map(String.init).joined(separator: ", ")) and \(strings.last!) panels") }
                 if let dc = n(inv["dcKw"]) { row("Size", "\(MonthMath.fmt(dc, 2)) kW of panels, \(MonthMath.fmt(n(inv["acKw"]))) kW inverter") }
-                if let o = opt { row("Optimizers", "\(o["count"] ?? "") × \(o["model"] ?? ""), one per panel") }
+                if let o = opt { row("Optimizers", "\(o["count"] ?? "") × \(o["model"] ?? "")") }
                 row("Inverter", inv["model"] as? String ?? "–")
                 if let x = pv["inverterSerial"] as? String { row("Inverter serial", x) }
                 if let x = sh?["model"] as? String { row("Shutdown", x) }
@@ -271,7 +271,7 @@ struct SettingsPage: View {
                 Button(armed ? "Tap again to forget it" : "Forget the passphrase on this iPhone", role: .destructive) {
                     if armed { SharedVault.passphrase = nil; armed = false; onLock() } else { armed = true }
                 }
-            } footer: { Text("Solar will ask for it again the next time it opens. The widgets stay empty until then.") }
+            } footer: { Text("Solar asks again next open; widgets wait till then.") }
         default: EmptyView()
         }
     }
@@ -305,7 +305,7 @@ struct SettingsPage: View {
                 }
                 if let g = SK.iso(json["generated"] as? String) { row("App last updated", Fmt.ago(g)) }
                 if let c = SK.iso(s["alertsChecked"] as? String) {
-                    row("System alerts", st.items.contains { $0.level == "bad" && $0.title.localizedCaseInsensitiveContains("alert") } ? "Open" : "None, checked \(Fmt.ago(c))")
+                    row("System alerts", st.items.contains { $0.level == "bad" && $0.title.localizedCaseInsensitiveContains("alert") } ? "Open" : "None · \(Fmt.ago(c))")
                 }
             }
         }

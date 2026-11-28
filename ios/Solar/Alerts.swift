@@ -31,11 +31,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 final class Alerts: ObservableObject {
     static let shared = Alerts()
     static let kinds: [(key: String, title: String, note: String)] = [
-        ("production", "Production or inverter problems", "No output on a sunny day, a fault, a SolarEdge alert"),
-        ("connection", "No live data", "SolarEdge stops sending numbers for a couple of hours"),
-        ("files", "Bills and meter files", "When a file you added is in, or couldn't be read"),
-        ("summary", "Monthly summary", "On the 1st: what solar made, what you paid and saved"),
-        ("winter", "Winter use", "A day when the house used far more than usual, and how cold it was"),
+        ("production", "Production or inverter problems", "No output, faults, SolarEdge alerts"),
+        ("connection", "No live data", "SolarEdge quiet for 2+ hours"),
+        ("files", "Bills and meter files", "When an added file is in or fails"),
+        ("summary", "Monthly summary", "On the 1st: made, paid and saved"),
+        ("winter", "Winter use", "Heavy-use days and how cold it was"),
     ]
 
     @Published var prefs: [String: Bool]

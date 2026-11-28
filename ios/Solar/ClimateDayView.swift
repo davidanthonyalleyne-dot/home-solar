@@ -35,8 +35,8 @@ struct ClimateDayView: View {
             if let s = c.solar, s.contains(where: { $0 > 0.05 }) {
                 let on = s.indices.filter { s[$0] > 0.05 }
                 let total = made ?? s.reduce(0, +)
-                section("What the panels made", "\(MonthMath.fmt(total, 1)) kWh between \(hourName(on.first ?? 8)) and \(hourName((on.last ?? 16) + 1))"
-                        + (c.fromSun.map { (c.kwh ?? 0) > 0.5 ? "; \(MonthMath.fmt($0, 1)) kWh of it went to \(c.cooling ? "cooling" : "heating")" : "" } ?? "") + ".") {
+                section("What the panels made", "\(MonthMath.fmt(total, 1)) kWh, \(hourName(on.first ?? 8)) to \(hourName((on.last ?? 16) + 1))"
+                        + (c.fromSun.map { (c.kwh ?? 0) > 0.5 ? "; \(MonthMath.fmt($0, 1)) kWh went to \(c.cooling ? "cooling" : "heat")" : "" } ?? "") + ".") {
                     SolarHours(values: s)
                 }
             }

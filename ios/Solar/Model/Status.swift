@@ -104,7 +104,7 @@ extension SolarStatus {
         let line: String
         if let issue { line = issue.note.isEmpty ? issue.title : issue.note }
         else if !daylight { line = now < sun.rise ? "Night: no new numbers until sunrise at \(Fmt.clock(sun.rise)). That's normal." : "Evening: today's numbers are in. New ones start at sunrise tomorrow. That's normal." }
-        else { line = "Everything is working. New numbers come in through the day." }
+        else { line = "Everything is working." }
         return ([panels, inverter, edge, app], line, st.level)
     }
 }

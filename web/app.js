@@ -667,25 +667,25 @@
     if (perf.length >= 7) {
       const act = perf.reduce((a, [r]) => a + r.prod, 0), ex = perf.reduce((a, [, e]) => a + e, 0), p = pct(act, ex);
       const weak = perf.filter(([r, e]) => e >= 8 && r.prod < 0.6 * e && !(weatherDay(r.d) && (weatherDay(r.d)[5] || 0) > 0));
-      const overall = p >= 95 ? "Overall your solar output matched the available sunshine."
+      const overall = p >= 95 ? "Output matched available sunshine"
         : p >= 85 ? `Overall your solar output was a little under the available sunshine, at <b>${p}%</b>.`
         : `Overall your solar output fell short of the available sunshine, at <b class="bad">${p}%</b>.`;
       const names = weak.slice(0, 3).map(([r]) => shortDay(r.d));
       const more = weak.length - names.length;
       const list = more ? `${names.join(", ")} and ${more} more ${more === 1 ? "day" : "days"}` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-      add(p < 85 ? 1 : 4, `${overall}${weak.length ? ` ${list} underperformed.` : ""}`);
+      add(p < 85 ? 1 : 4, p >= 95 ? `${overall}${weak.length ? `, except ${list}` : ""}.` : `${overall}${weak.length ? ` ${list} underperformed.` : ""}`);
     }
     // home use against last month
     const curUse = cur.home ?? cur.imp, prevUse = prev ? (cur.home != null ? prev.home : prev.imp) : null;
     if (curUse != null && prevUse) {
       const c = change(curUse, prevUse), what = cur.home != null ? "Home use" : "Grid use";
-      if (Math.abs(c) >= 5) add(2, `${what} ${c > 0 ? "rose" : "fell"} <b>${Math.abs(c)}%</b> on ${esc(pn)}, to <b>${fmt(curUse)}</b> kWh a day.${c > 15 && mo >= 9 ? " Heating has started." : c < -15 && mo <= 6 ? " Less heating as it warms up." : ""}`);
+      if (Math.abs(c) >= 5) add(2, `${esc(mName(ym))} usage ${c > 0 ? "up" : "down"} by <b>${Math.abs(c)}%</b>.`);
       else add(6, `${what} held steady at <b>${fmt(curUse)}</b> kWh a day.`);
     }
     // share of the house the panels covered
     if (cur.cover != null) {
       const p = prev && prev.cover != null ? prev.cover : null;
-      add(3, `Solar covered <b>${cur.cover}%</b> of the house${p != null && p !== cur.cover ? `, ${cur.cover > p ? "up" : "down"} from ${p}%` : ""}.`);
+      add(3, `Solar covered <b>${cur.cover}%</b> of use${p != null && p !== cur.cover ? `, ${cur.cover > p ? "up" : "down"} from ${p}%` : ""}.`);
     }
     // solar against the same month a year earlier
     const ly = `${Number(ym.slice(0, 4)) - 1}${ym.slice(4)}`, lys = monthStats(ly);
@@ -801,7 +801,7 @@
     if (sol && sol.some((v) => v > 0)) {
       const mx = Math.max(...sol), sb = 96, sh = 66, bi = sol.indexOf(mx), made = sol.reduce((a, b) => a + b, 0);
       const on = sol.map((v, i) => v > 0.05 ? i : -1).filter((i) => i >= 0);
-      solarSec = `<section class="cday"><h3>What the panels made</h3><p class="cap">${fmt(made, 1)} kWh between ${hourName(on[0])} and ${hourName(on[on.length - 1] + 1)}${c.fromSun != null && c.kwh > 0.5 ? `; ${fmt(c.fromSun, 1)} kWh of it went to ${cooling ? "cooling" : "heating"}` : ""}.</p>
+      solarSec = `<section class="cday"><h3>What the panels made</h3><p class="cap">${fmt(made, 1)} kWh, ${hourName(on[0])} to ${hourName(on[on.length - 1] + 1)}${c.fromSun != null && c.kwh > 0.5 ? `; ${fmt(c.fromSun, 1)} kWh went to ${cooling ? "cooling" : "heat"}` : ""}.</p>
         <svg viewBox="0 0 ${W} 120" role="img" aria-label="Solar production for each hour"><line x1="${X0}" x2="${W}" y1="${sb}" y2="${sb}" class="base"/>
         ${sol.map((v, i) => v > 0 ? `<rect x="${f(x(i) + 1.5)}" y="${f(sb - v / mx * sh)}" width="${f(bw)}" height="${f(v / mx * sh)}" rx="2" class="b-sun"/>` : "").join("")}
         <text x="${f(Math.min(Math.max(x(bi + 0.5), 60), W - 60))}" y="${sb - sh - 8}" class="slab" text-anchor="middle">${fmt(mx, 1)} kWh at ${hourName(bi)}</text>${hoursAxis(116)}</svg></section>`;
@@ -938,7 +938,7 @@
       }
     });
     "JFMAMJJASOND".split("").forEach((c, i) => { g += svgText(lab + i * bw + bw / 2, H - 2, c); });
-    return `<section><div class="label">Cost each month, from the <b class="ink">grid</b> and saved by <b class="sun">solar</b>. Same scale every year.</div>
+    return `<section><div class="label">Paid to the <b class="ink">grid</b> and saved by <b class="sun">solar</b>, each month.</div>
       <svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Monthly cost by year">${g}</svg>
       <p class="sub">Paler bars are estimates. Tap a month to open it.${Object.values(M()).some((m) => m.preSolar) ? " Months before the panels show the bill only." : ""}</p></section>`;
   }
@@ -967,7 +967,7 @@
       }
     });
     "JFMAMJJASOND".split("").forEach((c, i) => { g += svgText(lab + i * bw + bw / 2, H - 2, c); });
-    return `<section><div class="label">kWh generated each month, with the year's total. Same scale every year.</div>
+    return `<section><div class="label">kWh generated each month, with yearly totals.</div>
       <svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Solar generation by month and year">${g}</svg>
       <p class="sub">Tap a month to open it.</p></section>`;
   }
@@ -1191,7 +1191,7 @@
           <div><div class="label">Saved by solar</div><div class="big num sun${dollars(grid).length > 6 ? " long" : ""}">${dollars(saved)}</div></div>
         </div>
         <div class="split"><i style="flex:${grid};background:var(--grid)"></i><i style="flex:${Math.max(0, saved)};background:var(--sun)"></i></div>
-        <p class="lead">Solar has taken about <b>${pct(saved, grid + saved)}%</b> off what power would have cost.</p>
+        <p class="lead">Solar reduced power costs by <b>${pct(saved, grid + saved)}%</b>.</p>
         ${missing ? `<p class="sub">${missing} month${missing > 1 ? "s" : ""} with no meter data or bill ${missing > 1 ? "aren't" : "isn't"} counted.</p>` : ""}
       </section>
       ${historyChart()}
@@ -1317,11 +1317,11 @@
   const b64OfText = (t) => { const bytes = new TextEncoder().encode(t); let b = ""; for (let i = 0; i < bytes.length; i += 0x8000) b += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(b); };
   // ---------- phone alerts ----------
   const ALERT_KINDS = [
-    ["production", "Production or inverter problems", "No output on a sunny day, a fault, a SolarEdge alert"],
-    ["connection", "No live data", "SolarEdge stops sending numbers for a couple of hours"],
-    ["files", "Bills and meter files", "When a file you added is in, or couldn't be read"],
-    ["summary", "Monthly summary", "On the 1st: what solar made, what you paid and saved. In winter, how use compared with last year"],
-    ["winter", "Winter use", "A day when the house used far more than usual, and how cold it was"],
+    ["production", "Production or inverter problems", "No output, faults, SolarEdge alerts"],
+    ["connection", "No live data", "SolarEdge quiet for 2+ hours"],
+    ["files", "Bills and meter files", "When an added file is in or fails"],
+    ["summary", "Monthly summary", "On the 1st: made, paid and saved"],
+    ["winter", "Winter use", "Heavy-use days and how cold it was"],
   ];
   const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
   const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -1416,7 +1416,7 @@
       p.count && ["Panels", `${p.count} × ${esc(p.model)}, ${p.watts} W`],
       strings && ["Wiring", strings],
       inv.dcKw && ["Size", `${fmt(inv.dcKw, 2)} kW of panels, ${fmt(inv.acKw, 0)} kW inverter`],
-      y.optimizers && ["Optimizers", `${y.optimizers.count} × ${esc(y.optimizers.model)}, one per panel`],
+      y.optimizers && ["Optimizers", `${y.optimizers.count} × ${esc(y.optimizers.model)}`],
       ["Inverter", esc(inv.model || "–")],
       pv.inverterSerial && ["Inverter serial", `<span class="num">${esc(pv.inverterSerial)}</span>`],
       y.shutdown && ["Shutdown", esc(y.shutdown.model)],
@@ -1554,7 +1554,7 @@
     const issue = sys.items.find((x) => x.level === "bad") || sys.items.find((x) => x.level === "warn");
     const line = issue ? (issue.note || esc(issue.title)) : !daylight
       ? (now < sun.rise ? `Night: no new numbers until sunrise at ${clock(sun.rise)}. That's normal.` : "Evening: today's numbers are in. New ones start at sunrise tomorrow. That's normal.")
-      : "Everything is working. New numbers come in through the day.";
+      : "Everything is working.";
     return { links: [panels, inverter, edge, app], line, level: sys.level };
   }
   const chainIcons = {
@@ -1580,7 +1580,7 @@
     const facts = [];
     if (linkOk && s.liveEvery) facts.push(["Checks SolarEdge", now > sun.rise && now < sun.set ? `About every ${fmt(s.liveEvery)} min until sunset` : `Every ${fmt(s.liveEvery)} min from sunrise at ${clock(sun.rise)}`]);
     if (state.data.generated) facts.push(["App last updated", esc(ago(state.data.generated))]);
-    if (s.alertsChecked) facts.push(["System alerts", sys.items.some((x) => x.level === "bad" && /alert/i.test(x.title)) ? `<span class="bad">Open</span>` : `None, checked ${esc(ago(s.alertsChecked))}`]);
+    if (s.alertsChecked) facts.push(["System alerts", sys.items.some((x) => x.level === "bad" && /alert/i.test(x.title)) ? `<span class="bad">Open</span>` : `None · ${esc(ago(s.alertsChecked))}`]);
     const issues = sys.items.filter((x) => x.level === "bad" || x.level === "warn");
     const lead = issues.find((x) => x.title === head), rest = issues.filter((x) => x !== lead);
     const c = solarChain();

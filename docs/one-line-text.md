@@ -1,4 +1,6 @@
-# Two-line text → one line (saved Nov 27, 2026, not implemented)
+# Two-line text → one line (saved Nov 27, 2026; David's picks Nov 28, built on held-fixes, not published yet)
+
+David's decisions, Nov 28: 1 "October usage up by 43%" (names the month shown); 2 approved; 3 "Output matched available sunshine, except Oct 11"; 4 "Solar reduced power costs by 22%"; 5–8 approved; 9 kept as is; 10 approved; 11 "Grid in, grid out, home use"; 12 kept as is; 13–18 approved; 19 no longer exists (Temperatures chart); 20 approved with kWh: "13.4 kWh, 8 am to 5 pm; 3.8 kWh went to heat."
 
 David asked to keep these suggestions for later. Mockup canvas: "Solar: two-line text to one line"
 (https://claude.ai/artifact/MV9TiTKDRXRY1xWHDw4gLF). Each line below is where it shows, what it says now, and the one-line version.
