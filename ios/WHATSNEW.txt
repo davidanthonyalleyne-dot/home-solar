@@ -1,6 +1,4 @@
-What's new in 1.11.2
-- November 2026 is now priced at the new Ontario rates (9.1, 14.6 and 18.9 cents) and the 15.7% Ontario Electricity Rebate. It had been using last winter's.
-- Lifetime solar no longer drops between midnight and 5 am.
-- The meter's extra hour on the night the clocks go back is now counted.
-- Backup heat cost and "one degree cooler" use what one more kWh costs, not the average including the fixed monthly charge.
-- CO2 avoided uses Ontario's current grid average, about 70 g per kWh.
+What's new in 1.11.3
+- The label over a chosen day in the Month chart stays on screen, even on the 1st and the 31st.
+- Shorter one-line text across Month, History, Settings, Alerts, Export and the day sheet, for example "October usage up by 43%" and "Solar reduced power costs by 22%".
+- SolarEdge status now just says "Everything is working", and System alerts shows "None" with when it was checked.
