@@ -114,6 +114,18 @@ def main():
         pd = [v for k, v in daily.items() if k.startswith(ym) and v is not None]
         if pd and m["prod"] is not None and abs(m["prod"] - round(sum(pd), 1)) > 0.11:
             bad["a month's solar is its days added up"].append(ym)
+    # months with more than one bill ending in them (a meter change, the first net metering bill)
+    by_month = defaultdict(list)
+    for b in bills:
+        by_month[b["to"][:7]].append(b)
+    for ym, bs in sorted(by_month.items()):
+        if len(bs) < 2 or ym not in out["months"]:
+            continue
+        m = out["months"][ym]
+        total = round(sum(b["due"] - b.get("previous", 0) for b in bs), 2)
+        kinds = ", ".join(f"{b['from']} to {b['to']}{' (before solar)' if b.get('preSolar') else ''}" for b in bs)
+        result(m["grid"] is not None and abs(m["grid"] - total) <= 0.011,
+               f"{ym} has {len(bs)} bills ({kinds}); the month shows {pct(m['grid'] or 0, total):+.1f}% of all of them added up")
     for what in ("without = paid + saved", "saved = credits + used straight from the panels", "solar saved something in a month it made power",
                  "a billed month shows the bill", "an estimated month's kWh are its days added up", "a month's solar is its days added up"):
         result(not bad[what], what + (f" (not in {', '.join(bad[what])})" if bad[what] else ""))
@@ -172,7 +184,7 @@ def main():
         result(True, f"thermostat rows using a second stage: {two} of {rows}")
     days = ((prev.get("thermostat") or {}).get("days") or {})
     bad_h = [d for d, c in days.items() if any((x or 0) > 60 for x in (c.get("hp") or []) + (c.get("aux") or []) + (c.get("cool") or []))]
-    result(not bad_h, f"day view hours with more than 60 minutes running: {len(bad_h)} days")
+    result(not bad_h, f"day view hours with more than 60 minutes running: {len(bad_h)} days" + (f" ({', '.join(bad_h)})" if bad_h else ""), warn=all(d[5:7] in ("10", "11") for d in bad_h))
 
     print(f"\n{len(FAILS)} failed, {len(NOTES)} to look at")
     return 1 if FAILS else 0
