@@ -38,6 +38,14 @@ enum SunnyEngine: String, CaseIterable, Identifiable {
 // SolarDB is all lets, read only, so the tools can hold it
 extension SolarDB: @unchecked Sendable {}
 
+/// Which tools the model called while answering, for the "From" line
+final class SunnyUse: @unchecked Sendable {
+    private var set = Set<String>()
+    private let lock = NSLock()
+    func add(_ n: String) { lock.lock(); set.insert(n); lock.unlock() }
+    var names: Set<String> { lock.lock(); defer { lock.unlock() }; return set }
+}
+
 struct AppleSunnyError: Error { let message: String; let tryClaude: Bool }
 
 enum AppleSunny {
@@ -50,22 +58,23 @@ enum AppleSunny {
     If the panels are making little or nothing and the facts say it is before sunrise or after sunset, say it is dark so zero is normal, and give the next sunrise time. Never call that a problem.
     Use the outside and inside readings when the question touches weather, comfort or heating.
     Never write your own name or sign the answer.
-    End with a final line, on its own, that begins "From " and names the data used, like "From your October bill".
+    Don't name your sources or add a "From" line; the app adds that itself.
     """
 
     #if canImport(FoundationModels)
     @available(iOS 26.0, *)
     static func answer(_ q: String, history: [ChatMsg], db: SolarDB, json: [String: Any], weather: String?, now: String) async throws -> String {
         guard SunnyEngine.appleStatus.ok else { throw AppleSunnyError(message: SunnyEngine.appleStatus.note + ".", tryClaude: true) }
+        let use = SunnyUse()
         let session = LanguageModelSession(
-            tools: [DayTool(db: db), MonthTool(db: db), YearTool(db: db), ForecastTool(weather: weather)],
+            tools: [DayTool(db: db, use: use), MonthTool(db: db, use: use), YearTool(db: db, use: use), ForecastTool(weather: weather, use: use)],
             instructions: instructions + "\n\n" + brief(db: db, json: json, now: now))
         // the last couple of exchanges, so follow-ups like "and last year?" make sense
         let recent = history.dropLast().suffix(4).map { "\($0.role == "user" ? "Question" : "Answer"): \(plain($0.text).prefix(300))" }.joined(separator: "\n")
         let prompt = recent.isEmpty ? q : "Earlier in this conversation:\n\(recent)\n\nQuestion: \(q)"
         do {
             let r = try await session.respond(to: prompt)
-            let text = tidy(r.content)
+            let text = withSource(tidy(r.content), use: use.names)
             guard !text.isEmpty else { throw AppleSunnyError(message: "Apple's model sent back nothing.", tryClaude: true) }
             return text
         } catch let e as LanguageModelSession.GenerationError {
@@ -125,6 +134,29 @@ enum AppleSunny {
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The "From" line, worked out by the app instead of the model: the on-device model tended to copy
+    /// the example it was given ("From your October bill") even for live temperatures. It comes from
+    /// which tools the model called and what the answer talks about.
+    static func withSource(_ text: String, use: Set<String>) -> String {
+        var lines = text.components(separatedBy: "\n")
+        let modelSource = lines.last.map { $0.lowercased().hasPrefix("from ") } == true ? lines.removeLast() : nil
+        while let l = lines.last, l.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
+        let body = lines.joined(separator: "\n"), b = body.lowercased()
+        let has = { (words: [String]) in words.contains { b.range(of: $0, options: .regularExpression) != nil } }
+        var parts: [String] = []
+        if has(["\\binside\\b", "\\bindoors?\\b", "thermostat", "\\bset to\\b", "in the house", "\\bhumidity\\b", "\\bidle\\b"]) { parts.append("Apple Home") }
+        if use.contains("forecast") || has(["\\bforecast", "tomorrow"]) { parts.append("the weather forecast") }
+        else if has(["\\boutside\\b", "\\boutdoors?\\b", "feels? like", "feeling like", "cloud", "\\brain", "\\bsnow", "\\bclear\\b", "\\bwind", "\\bweather\\b"]) { parts.append("the current weather") }
+        if has(["sunrise", "sunset", "\\bdark\\b"]) { parts.append("today's sunrise and sunset") }
+        if has(["\\bkw\\b", "so far today", "right now.*kwh", "today.*kwh"]) && !use.contains("day") { parts.append("SolarEdge") }
+        if use.contains("day") { parts.append("your daily solar and meter data") }
+        if use.contains("month") || use.contains("year") || has(["\\$", "\\bbill", "\\bpaid\\b", "\\bsaved\\b"]) { parts.append("your bills and meter data") }
+        else if has(["kwh"]) && !parts.contains("SolarEdge") && !use.contains("day") { parts.append("your solar and meter data") }
+        guard !parts.isEmpty else { return modelSource.map { body + "\n" + $0 } ?? body }
+        let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+        return body + "\nFrom " + list + "."
+    }
+
     static func plain(_ t: String) -> String {
         t.replacingOccurrences(of: "```[\\s\\S]*?```", with: "", options: .regularExpression).replacingOccurrences(of: "**", with: "")
     }
@@ -136,12 +168,14 @@ enum AppleSunny {
 @available(iOS 26.0, *)
 struct DayTool: Tool {
     let db: SolarDB
+    let use: SunnyUse
     let name = "dayFigures"
     let description = "Energy and weather for one day: solar made, bought from the grid, sent to the grid, used at home, high and low temperature."
     @Generable struct Arguments {
         @Guide(description: "The day, written YYYY-MM-DD") var date: String
     }
     func call(arguments: Arguments) async throws -> String {
+        use.add("day")
         let d = arguments.date.trimmingCharacters(in: .whitespaces)
         guard d.count == 10 else { return "Write the day as YYYY-MM-DD." }
         guard let r = db.monthDays(String(d.prefix(7))).first(where: { $0.d == d }) else { return "No data for \(d)." }
@@ -154,25 +188,29 @@ struct DayTool: Tool {
 @available(iOS 26.0, *)
 struct MonthTool: Tool {
     let db: SolarDB
+    let use: SunnyUse
     let name = "monthFigures"
     let description = "Totals for one month: paid to Toronto Hydro, saved by solar, what it would have cost without solar, solar made, bought and sent back, and the best solar day."
     @Generable struct Arguments {
         @Guide(description: "The month, written YYYY-MM") var month: String
     }
     func call(arguments: Arguments) async throws -> String {
-        AppleSunny.month(db, String(arguments.month.trimmingCharacters(in: .whitespaces).prefix(7)), label: arguments.month)
+        use.add("month")
+        return AppleSunny.month(db, String(arguments.month.trimmingCharacters(in: .whitespaces).prefix(7)), label: arguments.month)
     }
 }
 
 @available(iOS 26.0, *)
 struct YearTool: Tool {
     let db: SolarDB
+    let use: SunnyUse
     let name = "yearFigures"
     let description = "Totals for one calendar year: solar made, paid to Toronto Hydro and saved by solar."
     @Generable struct Arguments {
         @Guide(description: "The year, written YYYY") var year: String
     }
     func call(arguments: Arguments) async throws -> String {
+        use.add("year")
         let y = String(arguments.year.trimmingCharacters(in: .whitespaces).prefix(4))
         guard let t = db.yearTotals()[y] else { return "\(y): no data." }
         var s = "\(y): solar made \(t.prod.map { String(format: "%.0f", $0) } ?? "no data") kWh"
@@ -184,12 +222,14 @@ struct YearTool: Tool {
 @available(iOS 26.0, *)
 struct ForecastTool: Tool {
     let weather: String?
+    let use: SunnyUse
     let name = "forecast"
     let description = "The live weather now and the forecast for the coming days, with expected solar per day."
     @Generable struct Arguments {
         @Guide(description: "What the forecast is needed for") var topic: String
     }
     func call(arguments: Arguments) async throws -> String {
+        use.add("forecast")
         guard let w = weather else { return "The weather service didn't answer just now." }
         return String(w.prefix(1800))
     }
