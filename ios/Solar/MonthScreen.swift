@@ -282,9 +282,12 @@ struct DayChart: View {
                             let x = CGFloat(i) * bw
                             if scrub.map({ $0 == i }) ?? (r.d == selected) {
                                 ctx.fill(Path(roundedRect: CGRect(x: x, y: top - 6, width: bw, height: H - bot + 8 - top), cornerRadius: 3), with: .color(Palette.well))
-                                let cx = min(pw - 40, max(40, x + bw / 2))
                                 let lab = "\(MonthMath.shortDay(r.d)): \(val(r).map { MonthMath.kwh($0) + " kWh" } ?? "no data")"
-                                ctx.draw(Text(lab).font(.system(size: 12, weight: .semibold)), at: CGPoint(x: cx, y: 10), anchor: .center)
+                                // measured, then slid in so it never runs off either edge (the 1st and the 31st)
+                                let text = ctx.resolve(Text(lab).font(.system(size: 12, weight: .semibold)))
+                                let half = text.measure(in: CGSize(width: W, height: 40)).width / 2 + 2
+                                let cx = min(W - half, max(half, x + bw / 2))
+                                ctx.draw(text, at: CGPoint(x: cx, y: 10), anchor: .center)
                             }
                             var acc = 0.0
                             for (v, c) in segs(r) ?? [] {

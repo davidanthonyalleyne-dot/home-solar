@@ -224,6 +224,16 @@
 
   // ---------- svg ----------
   const svgText = (x, y, s, cls = "", anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" class="${cls}">${esc(s)}</text>`;
+  // the bold label over a chart's chosen day: centred on the bar, slid in so it never runs off either edge
+  let _measure = null;
+  const labelWidth = (t) => {
+    try {
+      _measure ||= document.createElement("canvas").getContext("2d");
+      _measure.font = `600 11px ${getComputedStyle(document.body).fontFamily}`;
+      return _measure.measureText(t).width;
+    } catch (_) { return t.length * 7; }
+  };
+  const dayLabel = (cx, y, t, right) => { const h = labelWidth(t) / 2 + 2; return svgText(Math.min(right - h, Math.max(h, cx)), y, t, "strong"); };
   const niceStep = (max) => { const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 
   // ---------- sheets ----------
@@ -578,7 +588,7 @@
       const d = `${ym}-${String(i + 1).padStart(2, "0")}`, v = by[d];
       if (!v) continue;
       const x = i * bw, hp = v[TH.heat] || 0, ax = v[TH.aux] || 0;
-      if (d === state.day) g += `<rect x="${x.toFixed(1)}" y="${top - 6}" width="${bw.toFixed(1)}" height="${H - bot + 8 - top}" rx="3" class="sel"/>` + svgText(Math.min(pw - 40, Math.max(40, x + bw / 2)), 14, `${shortDay(d)}: ${fmt(hp + ax, 1)} h${v[TH.set] != null ? `, set ${fmt(v[TH.set], 1)}°` : ""}`, "strong");
+      if (d === state.day) g += `<rect x="${x.toFixed(1)}" y="${top - 6}" width="${bw.toFixed(1)}" height="${H - bot + 8 - top}" rx="3" class="sel"/>` + dayLabel(x + bw / 2, 14, `${shortDay(d)}: ${fmt(hp + ax, 1)} h${v[TH.set] != null ? `, set ${fmt(v[TH.set], 1)}°` : ""}`, W);
       g += `<rect x="${(x + 1).toFixed(1)}" y="${Y(hp).toFixed(1)}" width="${Math.max(1.5, bw - 2).toFixed(1)}" height="${(Y(0) - Y(hp)).toFixed(1)}" class="b-heat"/>`;
       if (ax > 0) g += `<rect x="${(x + 1).toFixed(1)}" y="${Y(hp + ax).toFixed(1)}" width="${Math.max(1.5, bw - 2).toFixed(1)}" height="${(Y(hp) - Y(hp + ax)).toFixed(1)}" class="b-aux"/>`;
       g += `<rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="hit" data-day="${d}" role="button" aria-label="${esc(dayName(d))}: heating ${fmt(hp + ax, 1)} hours"/>`;
@@ -622,8 +632,8 @@
       const x = i * bw, on = r.d === state.day, s = segs(r);
       if (on) {
         g += `<rect x="${(x).toFixed(1)}" y="${top - 6}" width="${bw.toFixed(1)}" height="${H - bot + 8 - top}" rx="3" class="sel"/>`;
-        const v = val(r), cx = Math.min(pw - 40, Math.max(40, x + bw / 2));
-        g += svgText(cx, 14, `${shortDay(r.d)}: ${v != null ? kwh(v) + " kWh" : "no data"}`, "strong");
+        const v = val(r);
+        g += dayLabel(x + bw / 2, 14, `${shortDay(r.d)}: ${v != null ? kwh(v) + " kWh" : "no data"}`, W);
       }
       let acc = 0;
       if (s) s.forEach(([v, c]) => { g += `<rect x="${(x + 1).toFixed(1)}" y="${Y(acc + v).toFixed(1)}" width="${Math.max(1.5, bw - 2).toFixed(1)}" height="${Math.max(0, Y(acc) - Y(acc + v)).toFixed(1)}" class="b-${c}"/>`; acc += v; });
