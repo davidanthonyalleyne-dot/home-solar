@@ -62,11 +62,12 @@ enum AppleSunny {
     """
 
     #if canImport(FoundationModels)
+    /// Loads the model ahead of the first question (kept alive here so the warm-up isn't thrown away)
+    nonisolated(unsafe) private static var warm: AnyObject?
     @available(iOS 26.0, *)
-    /// Loads the model ahead of the first question
-    nonisolated(unsafe) private static var warm: LanguageModelSession?
     static func prewarm() { let s = LanguageModelSession(instructions: instructions); s.prewarm(); warm = s }
 
+    @available(iOS 26.0, *)
     static func answer(_ q: String, history: [ChatMsg], db: SolarDB, json: [String: Any], weather: String?, now: String,
                        onPartial: @escaping @MainActor (String) -> Void = { _ in }) async throws -> String {
         guard SunnyEngine.appleStatus.ok else { throw AppleSunnyError(message: SunnyEngine.appleStatus.note + ".", tryClaude: true) }
