@@ -17,7 +17,7 @@ struct HistoryScreen: View {
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(eyebrow(db, v)).font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
-                            Text("History").font(.system(.largeTitle, weight: .bold)).tracking(-0.5)
+                            Text("History").font(.system(.largeTitle, weight: .medium)).tracking(-0.5)
                         }
                         if !db.daily.isEmpty {
                             Picker("Show", selection: $view) {

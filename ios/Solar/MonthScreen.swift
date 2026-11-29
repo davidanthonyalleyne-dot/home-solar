@@ -78,7 +78,7 @@ struct MonthBody: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(ym.prefix(4))).font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
-                    Text(MonthMath.monthName(ym)).font(.system(.largeTitle, weight: .bold)).tracking(-0.5)
+                    Text(MonthMath.monthName(ym)).font(.system(.largeTitle, weight: .medium)).tracking(-0.5)
                 }
                 Spacer()
                 HStack(spacing: 8) {

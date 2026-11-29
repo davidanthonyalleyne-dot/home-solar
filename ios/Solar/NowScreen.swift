@@ -128,7 +128,7 @@ struct NowContent: View {
                             .font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
                         }
                     }
-                    Text("Now").font(.system(.largeTitle, weight: .bold)).tracking(-0.5)
+                    Text("Now").font(.system(.largeTitle, weight: .medium)).tracking(-0.5)
                 }
                 Spacer()
                 Button { openStatus(true) } label: {
@@ -247,7 +247,7 @@ struct Total: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
-            Text(value).font(.system(.title, weight: .semibold)).tracking(-0.3).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.system(.title, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             Text("kWh").font(.system(.subheadline)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -17,7 +17,14 @@ struct SolarApp: App {
     @StateObject private var gate = Gate()
     @Environment(\.scenePhase) private var phase
 
-    init() { CrashReports.shared.start() }
+    init() {
+        CrashReports.shared.start()
+        #if os(iOS)
+        // Settings' big page titles in the same medium weight as Now, Month and History
+        let t = UIFont.preferredFont(forTextStyle: .largeTitle)
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: t.pointSize, weight: .medium)]
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -208,7 +215,7 @@ struct LockView: View {
         VStack(spacing: 18) {
             Spacer()
             SunMark().frame(width: 92, height: 92)
-            Text("Solar").font(.largeTitle.weight(.bold))
+            Text("Solar").font(.largeTitle.weight(.medium))
             Spacer()
             if gate.needsPassphrase {
                 PassphraseEntry(gate: gate)

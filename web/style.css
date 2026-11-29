@@ -80,7 +80,7 @@ main {
 }
 
 /* type: one scale */
-h1 { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.5px; }
+h1 { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 500; letter-spacing: -.5px; }
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .eyebrow { font-size: 13px; font-weight: 500; color: var(--muted); }
 .label, .group-label { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -90,7 +90,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .lead { font-size: 15px; margin: 10px 0 0; }
 .big { font-size: 44px; font-weight: 600; letter-spacing: -1.2px; line-height: 1.05; margin-top: 2px; }
 .big.long { font-size: 36px; letter-spacing: -1px; }
-.big small { font-size: 20px; font-weight: 500; letter-spacing: -.2px; color: var(--muted); }
+.big small { font-size: 20px; font-weight: 500; color: var(--muted); }
 .sun { color: var(--sun); }
 .ink { color: var(--text); }
 .dim { color: var(--faint); }
@@ -105,7 +105,7 @@ section.first { border-top: 0; padding-top: 16px; }
 .strip + section.first { border-top: 1px solid var(--rule); padding-top: 22px; margin-top: 14px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.trio .n { font-size: 22px; font-weight: 600; letter-spacing: -.3px; margin-top: 2px; }
+.trio .n { font-size: 22px; font-weight: 600; margin-top: 2px; }
 
 /* header controls */
 .steps { display: flex; gap: 8px; padding-bottom: 4px; }
@@ -247,7 +247,7 @@ body.locked .tabs { display: none; }
 .lock .btn { margin-top: 0; }
 .lock { gap: 10px; }
 .lock-head { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 28px; }
-.lock-head h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.lock-head h1 { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
 .lock-ic { width: 88px; height: 88px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 0 0 1px var(--rule), 0 6px 18px rgba(0, 0, 0, .06); display: grid; place-items: center; }
 .lock-ic svg { width: 88px; height: 88px; }
 .lock-ic .sun { fill: var(--sun); }
@@ -503,10 +503,10 @@ body.r-ask main > .askdock { margin-top: auto; }
 @media (prefers-color-scheme: dark) { :root { --group: #000000; --gcard: #1C1C1E; } }
 body.grouped, body.grouped main { background: var(--group); }
 .stop { padding-top: 8px; align-items: center; }
-.sh1 { margin: 0 0 18px; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.sh1 { margin: 0 0 18px; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
 .sbody { display: flex; flex-direction: column; gap: 24px; padding-bottom: 24px; }
 .sgroup { display: flex; flex-direction: column; gap: 6px; }
-.slabel { padding: 0 16px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.slabel { padding: 0 16px; font-size: 13px; color: var(--muted); }
 .scard { background: var(--gcard); border-radius: 12px; overflow: hidden; }
 .scard.pad { padding: 2px 16px; }
 .scard.pad .rows .r { padding: 12px 0; font-size: 16px; }
@@ -567,11 +567,10 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .lock-ic .rising { overflow: visible; }
 .lock-ic .halo { fill: var(--sun); opacity: 0; }
 .lock.animate .lock-ic .up { animation: lock-rise 1.8s cubic-bezier(.22, .8, .3, 1) .2s both; }
-.lock-ic .halo { animation: lock-glow 2.6s ease-in-out 2s infinite; }
+.lock-ic .halo { opacity: 0; }
 .lock.animate .lock-head h1 { animation: lock-fade .6s ease-out 1.3s both; }
 .lock.animate .lock-actions { animation: lock-fade .6s ease-out 1.6s both; }
 @keyframes lock-rise { from { transform: translateY(26px); } to { transform: none; } }
-@keyframes lock-glow { 0%, 100% { opacity: 0; } 50% { opacity: .28; } }
 @keyframes lock-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .lock .btn svg { width: 24px; height: 24px; stroke-width: 1.8; }
 @media (prefers-reduced-motion: reduce) { .lock.animate .lock-ic .up, .lock-ic .halo, .lock.animate .lock-head h1, .lock.animate .lock-actions { animation: none; } }
@@ -584,7 +583,7 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .sdetails summary::-webkit-details-marker { display: none; }
 .sdetails summary .schev { transition: transform .2s; }
 .sdetails[open] summary .schev { transform: rotate(90deg); }
-.serial { font-size: 14px; white-space: nowrap; letter-spacing: -0.01em; }
+.serial { font-size: 14px; white-space: nowrap; }
 
 /* ---------- iPad in landscape, and anything as wide: sidebar, wider pages, two columns on Now ---------- */
 .sidetitle, .sidefoot { display: none; }
@@ -598,7 +597,7 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
     background: var(--side); -webkit-backdrop-filter: none; backdrop-filter: none;
     border-top: 0; border-right: .5px solid var(--rule);
   }
-  .sidetitle { display: block; font-size: 30px; font-weight: 700; letter-spacing: -.5px; padding: 0 12px 16px; }
+  .sidetitle { display: block; font-size: 30px; font-weight: 500; letter-spacing: -.5px; padding: 0 12px 16px; }
   .tabs a { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 13px; min-height: 46px; padding: 0 12px; border-radius: 11px;
     font-size: 17px; font-weight: 400; color: var(--text); transition: background-color .15s; }
   .tabs a svg { width: 24px; height: 24px; color: var(--muted); }
@@ -628,7 +627,7 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
   .nowmain .nowgen .trio .n { font-size: 28px; }
   .nowside { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
   .card { background: var(--well); border-radius: 18px; padding: 18px 20px 20px; }
-  .card .group-label { text-transform: uppercase; letter-spacing: .04em; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .card .group-label { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
   .card .lead { margin-top: 2px; line-height: 1.45; }
   .cardbig { font-size: 32px; font-weight: 600; letter-spacing: -.6px; line-height: 1.1; }
   .cardbig small { font-size: 16px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
@@ -661,29 +660,10 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 
 /* weather icons: only what falls moves; the cloud stays still */
 .wxi { overflow: visible; }
-@keyframes wx-rn { 0% { transform: translate(.6px, -2px); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(-.6px, 2.4px); opacity: 0 } }
-@keyframes wx-dz { 0% { transform: translateY(-1.5px); opacity: 0 } 35% { opacity: 1 } 100% { transform: translateY(1.8px); opacity: 0 } }
-@keyframes wx-sn { 0% { transform: translate(0, -2px); opacity: 0 } 30% { opacity: 1 } 50% { transform: translate(.8px, 0) } 100% { transform: translate(-.4px, 2.6px); opacity: 0 } }
-@keyframes wx-bolt { 0%, 62%, 72%, 100% { opacity: 1 } 66%, 76% { opacity: .25 } }
-.wxi .rn { animation: wx-rn 1s linear infinite; }
-.wxi .dz { animation: wx-dz 1.8s ease-in-out infinite; }
-.wxi .sn { animation: wx-sn 3s ease-in-out infinite; }
-.wxi .bolt { animation: wx-bolt 3.2s ease-in-out infinite; }
-.wxi .rn.d1 { animation-delay: -.35s } .wxi .rn.d2 { animation-delay: -.7s }
-.wxi .dz.d1 { animation-delay: -.6s } .wxi .dz.d2 { animation-delay: -1.2s } .wxi .dz.d3 { animation-delay: -.3s } .wxi .dz.d4 { animation-delay: -.9s }
-.wxi .sn.d1 { animation-delay: -1s } .wxi .sn.d2 { animation-delay: -2s } .wxi .sn.d3 { animation-delay: -.5s } .wxi .sn.d4 { animation-delay: -1.5s }
 .wxi .sunc { fill: var(--sun); stroke: none; }
-.wxi .glow { fill: var(--sun); stroke: none; opacity: 0; animation: wx-glow 2.6s ease-in-out infinite; }
-.wxi .st { fill: var(--muted); stroke: none; animation: wx-tw 3.2s ease-in-out infinite; }
-.wxi .st.d1 { animation-delay: -.8s } .wxi .st.d2 { animation-delay: -1.6s } .wxi .st.d3 { animation-delay: -2.4s }
-.wxi .dr { animation: wx-drift 6s ease-in-out infinite; } .wxi .dr.slow { animation-duration: 8s; }
-.wxi .bk { fill: var(--muted); stroke: none; animation: wx-bank 5s ease-in-out infinite; }
-.wxi .bk.d1 { animation-delay: -1.7s } .wxi .bk.d2 { animation-delay: -3.3s }
-@keyframes wx-glow { 0%, 100% { opacity: 0 } 50% { opacity: .3 } }
-@keyframes wx-tw { 0%, 100% { opacity: .2 } 50% { opacity: 1 } }
-@keyframes wx-drift { 0%, 100% { transform: translateX(-.7px) } 50% { transform: translateX(.9px) } }
-@keyframes wx-bank { 0%, 100% { opacity: .9; transform: translateX(-1px) } 50% { opacity: .25; transform: translateX(1px) } }
-@media (prefers-reduced-motion: reduce) { .wxi .wa { animation: none; } .wxi .glow { opacity: .2; } .wxi .st { opacity: 1; } .wxi .bk { opacity: .8; } }
+.wxi .glow { fill: var(--sun); stroke: none; opacity: .2; }
+.wxi .st { fill: var(--muted); stroke: none; }
+.wxi .bk { fill: var(--muted); stroke: none; opacity: .8; }
 
 /* ---------- iPhone turned sideways (Settings, Display, Landscape layout) ---------- */
 body.land main {

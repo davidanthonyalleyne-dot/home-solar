@@ -26,7 +26,7 @@ struct AskScreen: View {
                         HStack(alignment: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("About your home's energy").font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
-                                Text("Ask Sunny").font(.system(.largeTitle, weight: .bold)).tracking(-0.5)
+                                Text("Ask Sunny").font(.system(.largeTitle, weight: .medium)).tracking(-0.5)
                             }
                             Spacer()
                             if !ask.chats.isEmpty { Button("Past") { showPast = true }.font(.system(.body)) }
