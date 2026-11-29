@@ -75,6 +75,7 @@ final class AskModel: ObservableObject {
     @Published var chats: [Chat] = ChatStore.load()
     @Published var msgs: [ChatMsg] = []
     @Published var busy = false
+    @Published var partial: String? = nil   // Sunny's answer as it's being written (Apple Intelligence)
     @Published var draft = ""
     @Published var listening = false
     @Published var heard = ""
@@ -107,6 +108,18 @@ final class AskModel: ObservableObject {
         ChatStore.save(chats)
     }
 
+    /// When Ask opens: start the weather and thermostat reads and wake Apple's model, so the first question is quicker
+    func warmUp(json: [String: Any]?) {
+        guard let json else { return }
+        Task { _ = await AskData.weather(SolarDB(json)) }
+        #if os(iOS)
+        Indoor.shared.prefetch()
+        #endif
+        #if os(iOS) && canImport(FoundationModels)
+        if #available(iOS 26.0, *), SunnyEngine.appleStatus.ok { AppleSunny.prewarm() }
+        #endif
+    }
+
     func send(_ q: String, json: [String: Any]?, spoken: Bool = false) async {
         let q = q.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !busy, let json else { return }
@@ -115,13 +128,16 @@ final class AskModel: ObservableObject {
         msgs.append(ChatMsg(role: "user", text: q)); draft = ""; busy = true; note = nil
         persist()
         let bg = UIApplication.shared.beginBackgroundTask(withName: "Sunny")   // finish the answer if you switch away
-        defer { UIApplication.shared.endBackgroundTask(bg) }
+        defer { UIApplication.shared.endBackgroundTask(bg); partial = nil }
         do {
             let db = SolarDB(json)
-            let wx = await AskData.weather(db)
+            // the weather and the thermostat at the same time (one after the other they could take seconds)
+            async let wxGet = AskData.weather(db)
             #if os(iOS)
-            let inside = await Indoor.shared.reading()
+            async let insideGet = Indoor.shared.reading()
+            let (wx, inside) = await (wxGet, insideGet)
             #else
+            let wx = await wxGet
             let inside: String? = nil
             #endif
             let liveNow = "Sun right now: " + AskData.sunNote() + "\n" + AskData.outsideNote(wx) + (inside.map { "\n" + $0 } ?? "")
@@ -129,7 +145,8 @@ final class AskModel: ObservableObject {
             // Apple Intelligence first, on this iPhone; Claude only if Apple can't answer and a key is set
             if SunnyEngine.chosen == .apple || key == nil, #available(iOS 26.0, *), SunnyEngine.appleStatus.ok {
                 do {
-                    let text = try await AppleSunny.answer(q, history: msgs.filter { $0.error != true }, db: db, json: json, weather: wx, now: liveNow)
+                    let text = try await AppleSunny.answer(q, history: msgs.filter { $0.error != true }, db: db, json: json, weather: wx, now: liveNow) { [weak self] p in self?.partial = p }
+                    partial = nil
                     msgs.append(ChatMsg(role: "assistant", text: text, spoken: spoken))
                     if spoken { voice.speak(text) }
                     busy = false; persist(); return

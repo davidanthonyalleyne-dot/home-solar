@@ -63,7 +63,12 @@ enum AppleSunny {
 
     #if canImport(FoundationModels)
     @available(iOS 26.0, *)
-    static func answer(_ q: String, history: [ChatMsg], db: SolarDB, json: [String: Any], weather: String?, now: String) async throws -> String {
+    /// Loads the model ahead of the first question
+    nonisolated(unsafe) private static var warm: LanguageModelSession?
+    static func prewarm() { let s = LanguageModelSession(instructions: instructions); s.prewarm(); warm = s }
+
+    static func answer(_ q: String, history: [ChatMsg], db: SolarDB, json: [String: Any], weather: String?, now: String,
+                       onPartial: @escaping @MainActor (String) -> Void = { _ in }) async throws -> String {
         guard SunnyEngine.appleStatus.ok else { throw AppleSunnyError(message: SunnyEngine.appleStatus.note + ".", tryClaude: true) }
         let use = SunnyUse()
         let session = LanguageModelSession(
@@ -73,8 +78,14 @@ enum AppleSunny {
         let recent = history.dropLast().suffix(4).map { "\($0.role == "user" ? "Question" : "Answer"): \(plain($0.text).prefix(300))" }.joined(separator: "\n")
         let prompt = recent.isEmpty ? q : "Earlier in this conversation:\n\(recent)\n\nQuestion: \(q)"
         do {
-            let r = try await session.respond(to: prompt)
-            let text = withSource(tidy(r.content), use: use.names)
+            // streamed, so the answer appears as it's written instead of all at once at the end
+            var content = ""
+            for try await snap in session.streamResponse(to: prompt) {
+                content = snap.content
+                let shown = tidy(content)
+                await onPartial(shown)
+            }
+            let text = withSource(tidy(content), use: use.names)
             guard !text.isEmpty else { throw AppleSunnyError(message: "Apple's model sent back nothing.", tryClaude: true) }
             return text
         } catch let e as LanguageModelSession.GenerationError {

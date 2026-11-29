@@ -50,12 +50,13 @@ struct AskScreen: View {
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: ask.msgs.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
                 .onChange(of: ask.busy) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                .onChange(of: ask.partial) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             }
             if hasKey {
                 AskBar(ask: ask, typing: $typing, engine: AskModel.engineName(hasKey: (json?["askKey"] as? String)?.isEmpty == false)) { Task { await ask.send(ask.draft, json: json) } } listen: { ask.listen(json: json) }
             }
         }
-        .task { await model.refresh() }
+        .task { ask.warmUp(json: json); await model.refresh() }
         .sheet(isPresented: $showPast) { PastChats(ask: ask) }
     }
 }
@@ -115,6 +116,8 @@ struct Conversation: View {
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(SK.sunColor, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 50)
+            } else if ask.busy, let p = ask.partial, !p.isEmpty {
+                Text(LocalizedStringKey(p)).font(.system(.body)).frame(maxWidth: .infinity, alignment: .leading)
             } else if ask.busy {
                 HStack(spacing: 6) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 8, height: 8) } }
                     .padding(.vertical, 8).accessibilityLabel("Sunny is thinking")
