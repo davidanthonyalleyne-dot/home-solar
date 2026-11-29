@@ -157,6 +157,7 @@ struct SettingsPage: View {
     @State private var armed = false
     @State private var engine = SunnyEngine.chosen
     @State private var indoorOn = Indoor.on
+    @State private var voiceName: String? = nil  // looked up off the main thread: the voice list can take seconds to load
 
     static let titles = ["solaredge": "SolarEdge", "hydro": "Toronto Hydro", "thermostat": "ecobee thermostat", "system": "Solar system",
                          "heating": "Heating and cooling", "alerts": "Alerts", "ask": "Sunny", "security": "Security", "export": "Export data"]
@@ -249,7 +250,8 @@ struct SettingsPage: View {
                     .tint(SK.sunColor)
                 if indoorOn { row("Thermostat", Indoor.shared.access) }
                 row("Saved conversations", count > 0 ? "\(count) on this phone" : "None")
-                row("Voice", "Recognized on this iPhone, read aloud by \(Voice.bestVoice()?.name ?? "the system voice")")
+                row("Voice", "Recognized on this iPhone, read aloud by \(voiceName ?? "the system voice")")
+                    .task { if voiceName == nil { voiceName = await Task.detached(priority: .utility) { Voice.bestVoice()?.name }.value } }
             } footer: {
                 Text((apple.ok && (engine == .apple || !hasKey)
                      ? "Sunny answers with Apple's model on this iPhone, so your questions and the data never leave it. It keeps answers short and doesn't draw charts. \(hasKey ? "If Apple's model can't answer, Sunny asks Claude instead, sending a summary of the app's data and the forecast." : "") Conversations stay on this phone."
