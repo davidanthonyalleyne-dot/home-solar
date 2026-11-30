@@ -268,12 +268,12 @@ struct SettingsPage: View {
                 row("Unlock", "Sign in with Apple")
                 row("Passphrase", SharedVault.passphrase != nil ? "In this iPhone's keychain" : "Not entered")
             } footer: { Text("Everything Solar publishes is encrypted with your passphrase. This \(Bio.device) keeps it in its keychain, shared only with Solar's widgets, so the app opens without asking again. The \(Bio.device)'s own passcode is what protects it.") }
-            Section { Button("Lock Solar now", action: onLock) }
+            Section { Button("Sign out", role: .destructive, action: onLock) } footer: { Text("Solar stays signed in until you sign out here.") }
             Section {
                 Button(armed ? "Tap again to forget it" : "Forget the passphrase on this iPhone", role: .destructive) {
                     if armed { SharedVault.passphrase = nil; armed = false; onLock() } else { armed = true }
                 }
-            } footer: { Text("Solar asks again next open; widgets wait till then.") }
+            } footer: { Text("Also signs you out; Solar asks for both next open, and widgets wait till then.") }
         default: EmptyView()
         }
     }

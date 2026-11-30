@@ -32,7 +32,7 @@ struct SolarApp: App {
                 if PreviewNow.on {
                     PreviewNow()
                 } else if gate.unlocked {
-                    Unlocked(onLock: { gate.lock() })
+                    Unlocked(onLock: { gate.signOut() })
                 } else {
                     LockView(gate: gate)
                 }
@@ -108,34 +108,43 @@ enum Bio {
 
 @MainActor
 final class Gate: ObservableObject {
-    @Published var unlocked = false
+    // Signed in and the passphrase on this phone: Solar opens straight away and stays open, until
+    // you sign out in Settings (or remove Solar from your Apple Account)
+    @Published var unlocked = Keychain.get("appleUser") != nil && SharedVault.passphrase != nil
     @Published var signedIn = Keychain.get("appleUser") != nil
     @Published var message: String?
     @Published var busy = false
     @Published var needsPassphrase = false   // Face ID passed, but this phone doesn't have the passphrase yet
     var autoPrompt = true   // Face ID comes up by itself on launch and on return, not right after Lock
-    private var backgroundedAt: Date?
-    private let relockAfter: TimeInterval = 120
 
     func phaseChanged(_ phase: ScenePhase) {
         switch phase {
         case .background:
-            backgroundedAt = Date()
-            autoPrompt = true
             WidgetCenter.shared.reloadAllTimelines()   // the widgets catch up with what you just saw
         case .active:
-            if let t = backgroundedAt, unlocked, Date().timeIntervalSince(t) > relockAfter { lock() }
-            backgroundedAt = nil
             if !unlocked && signedIn && !busy && autoPrompt { Task { await unlock() } }
+            else if unlocked { Task { await stillAllowed() } }
         default: break
         }
     }
 
-    func lock() {
-        autoPrompt = false
+    /// Sign out: forget which Apple Account this is, back to Sign in with Apple
+    func signOut() {
+        Keychain.delete("appleUser")
+        signedIn = false
         unlocked = false
         needsPassphrase = false
         message = nil
+    }
+
+    /// While open: only if you've removed Solar from your Apple Account does it sign out. A failed
+    /// or slow check (offline, Apple busy) never does.
+    func stillAllowed() async {
+        guard let user = Keychain.get("appleUser") else { return }
+        let s: ASAuthorizationAppleIDProvider.CredentialState? = await withCheckedContinuation { c in
+            ASAuthorizationAppleIDProvider().getCredentialState(forUserID: user) { s, e in c.resume(returning: e == nil ? s : nil) }
+        }
+        if s == .revoked { signOut(); message = "Solar was removed from your Apple Account. Sign in again to open it." }
     }
 
     // the passphrase, once per phone; it's checked against the data before it's kept
@@ -190,10 +199,9 @@ final class Gate: ObservableObject {
         switch state {
         case .authorized:
             break
-        case .revoked, .notFound:
-            Keychain.delete("appleUser")
-            signedIn = false
-            message = "Sign in with Apple again to open Solar."
+        case .revoked:
+            signOut()
+            message = "Solar was removed from your Apple Account. Sign in again to open it."
             return
         default:
             // offline or Apple unreachable: open anyway

@@ -1,4 +1,3 @@
-What's new in 1.11.4
-- Sunny's "From" line now names where an answer really came from, such as Apple Home and the current weather, instead of a bill.
-- Settings, Sunny opens straight away instead of waiting on the voice list.
-- Lighter page titles, Settings section labels in sentence case, and weather icons that stay still.
+What's new in 1.11.5
+- Solar stays signed in. It opens straight to your numbers and no longer locks after two minutes away; sign out in Settings, Security.
+- Sunny answers sooner: the thermostat and weather are read together, Apple's model wakes when you open Ask, and answers appear as they're written.
