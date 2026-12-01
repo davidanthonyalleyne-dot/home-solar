@@ -1,3 +1,2 @@
-What's new in 1.11.5
-- Solar stays signed in. It opens straight to your numbers and no longer locks after two minutes away; sign out in Settings, Security.
-- Sunny answers sooner: the thermostat and weather are read together, Apple's model wakes when you open Ask, and answers appear as they're written.
+What's new in 1.11.6
+- The SolarEdge status dot now sits in the top-right corner of every tab, in the same spot each time. Tap it to open SolarEdge settings.

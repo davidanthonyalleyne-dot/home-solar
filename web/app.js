@@ -430,12 +430,10 @@
 
   function nowScreen() {
     const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZNAME });
-    const sys = systemStatus();
-    const dot = sys ? `<div class="statuswrap"><button type="button" class="statusdot ${sys.level}" data-gosolar aria-label="${esc(sys.label)}. Open SolarEdge settings"><i></i></button></div>` : "";
     const cw = currentWeather();
     const wxNow = cw ? `<span class="wxnow">${wxIcon(cw.code, cw.isDay ?? 1)}${deg(cw.temp)} ${esc(wx(cw.code).toLowerCase())}</span>` : "";
     const head = `<div class="top nowhead"><div><div class="eyebrow">${esc(today)}${wxNow}</div><h1>Now</h1></div>
-      <div class="topright">${alertBell()}${dot}</div></div>`;
+      <div class="topright">${alertBell()}</div></div>`;
     const s = solar();
     if (!s) {
       return head + `<section class="first"><p class="lead">SolarEdge isn't connected yet.</p>
@@ -2206,6 +2204,13 @@ Types: "bars" compares two to eight things (months, years, bills), stacked when 
   }
   window.addEventListener("error", (e) => logErr(e.error || e.message));
   window.addEventListener("unhandledrejection", (e) => logErr(e.reason));
+  // the SolarEdge status dot sits in the same top-right spot on every tab, outside the scrolling page
+  function statusDot() {
+    let el = document.getElementById("gdot");
+    if (!el) { el = document.createElement("div"); el.id = "gdot"; el.className = "statuswrap gdot"; document.body.appendChild(el); }
+    const sys = state.data && systemStatus();
+    el.innerHTML = sys ? `<button type="button" class="statusdot ${sys.level}" data-gosolar aria-label="${esc(sys.label)}. Open SolarEdge settings"><i></i></button>` : "";
+  }
   function render() {
     try { renderScreen(); }
     catch (err) {
@@ -2226,6 +2231,7 @@ Types: "bars" compares two to eight things (months, years, bills), stacked when 
     for (const k of Object.keys(screens)) document.body.classList.toggle("r-" + k, k === r);
     view.innerHTML = screens[r]();
     sideFoot();
+    statusDot();
     document.querySelectorAll(".tabs a").forEach((a) => { if (a.dataset.tab === r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (r === "now" && !fitting && land()) {
       const lr = view.querySelector(".landr");

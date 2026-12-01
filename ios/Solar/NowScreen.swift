@@ -50,6 +50,32 @@ struct MainTabs: View {
                 .tag(SolarTab.settings)
         }
         .tint(.primary)
+        // the status dot, in the same top-right spot on every tab: level with the small line above
+        // each title, clear of the buttons on the title row (Month's arrows, Ask's Past and New)
+        .overlay(alignment: .topTrailing) {
+            if let st = now.data?.status {
+                StatusDot(level: st.level, label: st.label) {
+                    now.settingsPath = ["solaredge"]
+                    tab = .settings
+                }
+                .padding(.trailing, 9).padding(.top, 1)
+            }
+        }
+    }
+}
+
+/// The SolarEdge status: green when all is well, yellow or red when something needs a look.
+struct StatusDot: View {
+    let level: String
+    let label: String
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            Circle().fill(Fmt.statusColor(level)).frame(width: 10, height: 10)
+                .frame(width: 32, height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label). Open SolarEdge settings")
     }
 }
 
@@ -115,7 +141,7 @@ struct NowContent: View {
 
         HStack(alignment: .top, spacing: 28) {
         VStack(alignment: .leading, spacing: 0) {
-            // header: date and the weather now, the title, the status dot
+            // header: date and the weather now, and the title (the status dot sits over every tab, see MainTabs)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
@@ -131,10 +157,6 @@ struct NowContent: View {
                     Text("Now").font(.system(.largeTitle, weight: .medium)).tracking(-0.5)
                 }
                 Spacer()
-                Button { openStatus(true) } label: {
-                    Circle().fill(statusColor).frame(width: 10, height: 10).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("\(d.status.label). Open SolarEdge settings")
             }
 
             // generating now and so far today
@@ -187,14 +209,6 @@ struct NowContent: View {
         }
     }
 
-    private var statusColor: Color {
-        switch d.status.level {
-        case "bad": return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.42, blue: 0.37, alpha: 1) : UIColor(red: 0.83, green: 0.23, blue: 0.17, alpha: 1) })
-        case "warn": return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.84, blue: 0.04, alpha: 1) : UIColor(red: 0.9, green: 0.72, blue: 0, alpha: 1) })
-        case "unknown": return .secondary
-        default: return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1) : UIColor(red: 0.18, green: 0.62, blue: 0.36, alpha: 1) })
-        }
-    }
     private func dateLine(_ t: Date) -> String {
         let f = DateFormatter(); f.timeZone = SolarConfig.tz; f.dateFormat = "EEEE, MMMM d"; return f.string(from: t)
     }
