@@ -52,15 +52,23 @@ struct MainTabs: View {
         .tint(.primary)
         // the status dot, in the same top-right spot on every tab: level with the small line above
         // each title, clear of the buttons on the title row (Month's arrows, Ask's Past and New)
-        .overlay(alignment: .topTrailing) {
-            if let st = now.data?.status {
-                StatusDot(level: st.level, label: st.label) {
-                    now.settingsPath = ["solaredge"]
-                    tab = .settings
-                }
-                .padding(.trailing, 9).padding(.top, 1)
-            }
+        .statusDot(now) { now.settingsPath = ["solaredge"]; tab = .settings }
+    }
+}
+
+extension View {
+    /// the status dot over every tab
+    func statusDot(_ model: NowModel, open: @escaping () -> Void) -> some View {
+        overlay(alignment: .topTrailing) {
+            StatusDotHost(model: model, open: open).padding(.trailing, 9).padding(.top, 1)
         }
+    }
+}
+private struct StatusDotHost: View {
+    @ObservedObject var model: NowModel
+    let open: () -> Void
+    var body: some View {
+        if let st = model.data?.status { StatusDot(level: st.level, label: st.label, open: open) }
     }
 }
 
@@ -427,6 +435,7 @@ struct PreviewNow: View {
             TabPage(tab: .settings) { SettingsScreen(model: model, onLock: {}) }.equatable().tabItem { Label("Settings", systemImage: "gearshape") }.tag(SolarTab.settings)
         }
         .tint(.primary)
+        .statusDot(model) { model.settingsPath = ["solaredge"]; tab = .settings }
         .task {
             // -cycle: switch tabs quickly for a while, the way a thumb does, so CI can catch a crash
             guard ProcessInfo.processInfo.arguments.contains("-cycle") else { return }
