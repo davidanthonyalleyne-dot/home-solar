@@ -1551,13 +1551,16 @@ def process_inbox():
                 entries = [ingest(kind, ext, raw, f.stem)]
         except Exception as e:  # a wrong key, a damaged file: say so, and keep the (still encrypted) file aside to retry
             entries = [{"when": now, "result": "refused", "note": f"couldn't read it ({type(e).__name__})"}]
+            # the Actions log is public: the error type and where, not its message (it can quote the file)
             import traceback
-            traceback.print_exc()
+            tb = traceback.extract_tb(e.__traceback__)[-1]
+            print(f"inbox: {type(e).__name__} at {Path(tb.filename).name}:{tb.lineno}")
             failed = ROOT / "data/inbox/failed"
             failed.mkdir(exist_ok=True)
             f.replace(failed / f.name)
         for entry in entries:
-            print(f"inbox: {f.name}{' / ' + entry['file'] if entry.get('file') else ''}: {entry.get('result')} {entry.get('note', '')}")
+            # the Actions log is public: no file names or notes (a bill's problems can carry dollar amounts)
+            print(f"inbox: {entry.get('kind') or 'file'}: {entry.get('result')}")
             if entry.get("kind") in ("bill", "meter", "thermostat") or entry.get("result") == "refused":
                 UPLOAD_RESULTS.append(entry)
             if entry.get("kind") != "alerts" and entry.get("result") != "skipped":
@@ -1618,8 +1621,9 @@ def main():
         (thermo or {}).pop("_hourly", None)
     try:
         extra = insight_alerts(money_out, solar, hydro, weather, dt.datetime.now(TZ).date())
-        for _, _, t, b in extra:
-            print(f"push: insight: {t}: {b}")
+        # the Actions log is public: count the insights, never print them (they hold bill and savings figures)
+        if extra:
+            print(f"push: {len(extra)} insight(s)")
         send_alerts(problems, solar, pem, extra)
     except Exception as e:  # an alert that can't be sent must never break the build
         print(f"push: failed ({type(e).__name__}: {e})")
