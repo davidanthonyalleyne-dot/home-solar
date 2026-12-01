@@ -267,6 +267,10 @@ body.locked .tabs { display: none; }
 .alertbell svg { width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .alertbell.off svg { stroke: var(--faint); }
 .statuswrap { position: relative; }
+/* level with the small line above the Now title, the empty top-right corner on every tab */
+.gdot { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top) + 20px);
+  right: calc(max(20px, env(safe-area-inset-right), (100vw - 560px) / 2 + 20px) - 13px); }
+body:has(.lock) .gdot, body:has(.lock-form) .gdot { display: none; }
 .statusdot { width: 36px; height: 36px; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; position: relative; }
 .statusdot::after { content: ""; position: absolute; inset: -4px; }
 .statusdot i { width: 10px; height: 10px; border-radius: 5px; background: var(--ok); display: block; }
@@ -645,7 +649,7 @@ body.locked main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 
   /* Ask's input sits above the bottom edge now that the tab bar is gone */
   body.wide .askdock { margin: auto 0 0; padding: 10px 0 calc(env(safe-area-inset-bottom) + 14px); }
-  body.wide .nowhead .statuswrap { display: none; }
+  body.wide .gdot { display: none; }
 
   /* sheets open as a card in the middle of the screen */
   .sheet { top: 50%; bottom: auto; left: calc(var(--sidew) + (100vw - var(--sidew)) / 2); right: auto; width: 580px; max-width: calc(100vw - var(--sidew) - 64px);
