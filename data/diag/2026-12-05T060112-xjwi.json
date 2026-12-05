@@ -1,0 +1,37 @@
+[
+ {
+  "t": "2026-12-05T06:01:11.176Z",
+  "kind": "tab bar covered",
+  "msg": "tap at 136,728 hit div.r",
+  "v": "1.116",
+  "r": "month",
+  "w": 402,
+  "h": 812,
+  "vv": [
+   402,
+   812,
+   0,
+   1
+  ],
+  "sy": 0,
+  "body": "noscroll",
+  "sheets": 1,
+  "ios": "18_7",
+  "standalone": true,
+  "tabsRect": [
+   721,
+   812
+  ],
+  "crumbs": [
+   "06:00:55 render now 402x812",
+   "06:00:55 render now 402x812",
+   "06:00:55 render now 402x812",
+   "06:01:01 tab touch month",
+   "06:01:01 render month 402x812",
+   "06:01:04 tab touch history",
+   "06:01:04 render history 402x812",
+   "06:01:07 render month 402x812",
+   "06:01:09 render month 402x812"
+  ]
+ }
+]
