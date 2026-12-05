@@ -127,6 +127,7 @@ final class AskModel: ObservableObject {
         guard key != nil || AskModel.appleReady else { return }
         msgs.append(ChatMsg(role: "user", text: q)); draft = ""; busy = true; note = nil
         persist()
+        Sound.send.play()
         let bg = UIApplication.shared.beginBackgroundTask(withName: "Sunny")   // finish the answer if you switch away
         defer { UIApplication.shared.endBackgroundTask(bg); partial = nil }
         do {
@@ -145,7 +146,11 @@ final class AskModel: ObservableObject {
             // Apple Intelligence first, on this iPhone; Claude only if Apple can't answer and a key is set
             if SunnyEngine.chosen == .apple || key == nil, #available(iOS 26.0, *), SunnyEngine.appleStatus.ok {
                 do {
-                    let text = try await AppleSunny.answer(q, history: msgs.filter { $0.error != true }, db: db, json: json, weather: wx, now: liveNow) { [weak self] p in self?.partial = p }
+                    let text = try await AppleSunny.answer(q, history: msgs.filter { $0.error != true }, db: db, json: json, weather: wx, now: liveNow) { [weak self] p in
+                        if self?.partial == nil, !p.isEmpty { Sound.answer.play() }   // the first words are in
+                        self?.partial = p
+                    }
+                    if partial == nil { Sound.answer.play() }
                     partial = nil
                     msgs.append(ChatMsg(role: "assistant", text: text, spoken: spoken))
                     if spoken { voice.speak(text) }
@@ -187,6 +192,7 @@ final class AskModel: ObservableObject {
             let text = ((j["content"] as? [[String: Any]]) ?? []).filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
                 .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { throw AskError("Claude sent back an empty answer. Try asking again.") }
+            Sound.answer.play()
             msgs.append(ChatMsg(role: "assistant", text: text, spoken: spoken))
             if spoken { voice.speak(text) }
         } catch let e as AskError {

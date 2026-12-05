@@ -112,7 +112,7 @@ struct NowScreen: View {
                 .frame(maxWidth: .infinity).padding(.top, 200)
             }
         }
-        .refreshable { await model.refresh(force: true) }
+        .refreshable { await model.pullRefresh() }
         .task {
             await model.refresh(force: true)
             // keep the numbers current while Now is open; the build updates them every 10 to 15 minutes

@@ -41,7 +41,7 @@ struct HistoryScreen: View {
                     ProgressView().padding(.top, 200)
                 }
             }
-            .refreshable { await model.refresh(force: true) }
+            .refreshable { await model.pullRefresh() }
             .task { await model.refresh() }
             .toolbar(.hidden, for: .navigationBar)
         }

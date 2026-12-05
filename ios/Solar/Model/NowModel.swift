@@ -78,13 +78,34 @@ final class NowModel: ObservableObject {
         failed = false
         // only hand the screens new data when it really changed, so nothing redraws for nothing
         if self.json.map({ !NSDictionary(dictionary: $0).isEqual(to: json) }) ?? true { self.json = json }
+        let before = data?.status.level
         data = NowModel.make(snap, json)
+        if let before, let after = data?.status.level, before != after, before != "unknown", after != "unknown" {
+            // only a real problem: "numbers are late" comes and goes too often to make a sound for
+            if after == "bad" { Sound.alert.play() } else if before == "bad", after == "ok" { Sound.allclear.play() }
+        }
+        playIfBestDay()
         let s = json["solar"] as? [String: Any]
         Task.detached { await GitHub.nudgeIfLate(updated: SK.iso(s?["updated"] as? String), token: json["uploadToken"] as? String) }
         #if os(iOS)
         Task.detached { await CrashReports.send(token: json["uploadToken"] as? String) }
         Task { await Alerts.shared.resendIfNeeded(json) }
         #endif
+    }
+
+    /// Pull to refresh: the same refresh, with a note when the new numbers are in
+    func pullRefresh() async {
+        await refresh(force: true)
+        if !failed { Sound.fresh.play() }
+    }
+
+    /// Today beats every day on record: one sound, once that day
+    private func playIfBestDay() {
+        guard let d = data, let db, d.fresh, d.todayKwh > 1 else { return }
+        let ud = UserDefaults.standard
+        guard ud.string(forKey: "bestDayPlayed") != d.day else { return }
+        let best = db.daily.filter { $0.key != d.day }.values.max() ?? .infinity
+        if d.todayKwh > best { ud.set(d.day, forKey: "bestDayPlayed"); Sound.record.play() }
     }
 
     static func make(_ snap: Snapshot, _ json: [String: Any]) -> NowData {
