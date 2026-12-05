@@ -6,7 +6,7 @@ options:
     tvOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "1.11.6"
+    MARKETING_VERSION: "1.12"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: M8GX2N7YR2
@@ -19,6 +19,8 @@ targets:
       - path: SolarWidgets/WidgetData.swift
       - path: SolarWidgets/Shared.swift
       - path: Preview/sample-data.json
+        buildPhase: resources
+      - path: Sounds
         buildPhase: resources
     dependencies:
       - target: SolarWidgets
@@ -90,6 +92,8 @@ targets:
       - path: Solar/GitHub.swift
       - path: SolarWidgets/WidgetData.swift
       - path: Preview/sample-data.json
+        buildPhase: resources
+      - path: Sounds
         buildPhase: resources
     dependencies:
       - target: SolarTopShelf

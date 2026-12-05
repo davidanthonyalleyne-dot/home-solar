@@ -31,7 +31,7 @@ struct MonthScreen: View {
                 ProgressView().padding(.top, 200)
             }
         }
-        .refreshable { await model.refresh(force: true) }
+        .refreshable { await model.pullRefresh() }
         .task {
             await model.refresh()
             // the screenshot workflow opens a sample day with thermostat data
@@ -116,7 +116,7 @@ struct StepButton: View {
     let symbol: String, label: String, target: String?
     let go: (String) -> Void
     var body: some View {
-        Button { if let target { go(target) } } label: {
+        Button { if let target { Sound.tick.play(); go(target) } } label: {
             Image(systemName: symbol).font(.system(.subheadline, weight: .semibold))
                 .frame(width: 36, height: 36).background(Palette.well, in: Circle())
                 .contentShape(Rectangle().inset(by: -4))

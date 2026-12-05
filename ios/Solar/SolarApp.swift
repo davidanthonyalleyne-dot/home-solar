@@ -110,7 +110,9 @@ enum Bio {
 final class Gate: ObservableObject {
     // Signed in and the passphrase on this phone: Solar opens straight away and stays open, until
     // you sign out in Settings (or remove Solar from your Apple Account)
-    @Published var unlocked = Keychain.get("appleUser") != nil && SharedVault.passphrase != nil
+    @Published var unlocked = Keychain.get("appleUser") != nil && SharedVault.passphrase != nil {
+        didSet { if unlocked && !oldValue { Sound.unlock.play() } }
+    }
     @Published var signedIn = Keychain.get("appleUser") != nil
     @Published var message: String?
     @Published var busy = false

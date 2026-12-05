@@ -15,6 +15,7 @@ struct SettingsScreen: View {
     @State private var upBad = false
     @AppStorage("landscape") private var landscape = true
     @AppStorage("liveActivity") private var liveOn = true
+    @AppStorage("sounds") private var soundsOn = true
 
     var body: some View {
         NavigationStack(path: $model.settingsPath) {
@@ -82,7 +83,11 @@ struct SettingsScreen: View {
                     SetRow(icon: "sun.horizon", title: "Live Activity") { EmptyView() }
                 }
                 .tint(SK.sunColor)
-            } header: { Text("Display") } footer: { Text("On an iPhone turned sideways, Now and Month split into two columns. The Live Activity shows the live number on the Lock Screen and in the Dynamic Island while the sun is up; it starts when you open Solar after sunrise and ends at sunset.") }
+                Toggle(isOn: Binding(get: { soundsOn }, set: { v in soundsOn = v; if v { Sound.fresh.play() } })) {
+                    SetRow(icon: "speaker.wave.2", title: "Sounds") { EmptyView() }
+                }
+                .tint(SK.sunColor)
+            } header: { Text("Display") } footer: { Text("On an iPhone turned sideways, Now and Month split into two columns. The Live Activity shows the live number on the Lock Screen and in the Dynamic Island while the sun is up; it starts when you open Solar after sunrise and ends at sunset. Sounds are soft piano notes for moments like fresh numbers, Sunny's answers and a problem with the system; they stay quiet when your iPhone is on silent.") }
             Section("App") {
                 NavigationLink(value: "alerts") { SetRow(icon: "bell", title: "Alerts") { Text(Alerts.shared.on ? "On" : "Off") } }
                 NavigationLink(value: "ask") { SetRow(icon: "bubble.left", title: "Sunny") { Text(SunnyEngine.appleStatus.ok && (SunnyEngine.chosen == .apple || j["askKey"] == nil) ? "Apple Intelligence" : j["askKey"] != nil ? "Claude" : "Not set up") } }
@@ -98,7 +103,7 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
         }
-        .refreshable { await model.refresh(force: true) }
+        .refreshable { await model.pullRefresh() }
     }
 
     // a bill, a meter export, ecobee history or a zip: encrypted here, committed to data/inbox
@@ -122,6 +127,7 @@ struct SettingsScreen: View {
                 let what = kind == "bill" ? "bill" : kind == "ecobee" ? "thermostat file" : kind == "zip" ? "zip of files" : "meter file"
                 try await GitHub.toInbox(box, kind: kind, message: "Add a \(what) from the app", token: token)
                 sent += 1
+                Sound.bill.play()
                 upStatus = kind == "zip" ? "Sent. Everything in the zip will be in the app in a few minutes."
                     : kind == "bill" ? "Sent. The bill will be in the app in a few minutes."
                     : kind == "ecobee" ? "Sent. The heating history will be in the app in a few minutes."

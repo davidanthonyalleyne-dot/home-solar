@@ -455,6 +455,7 @@ struct TVSettings: View {
     @ObservedObject var model: NowModel
     let onForget: () -> Void
     @State private var confirm = false
+    @AppStorage("sounds") private var soundsOn = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 70) {
@@ -475,7 +476,8 @@ struct TVSettings: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 20) {
-                Button("Refresh now") { Task { await model.refresh(force: true) } }
+                Button("Refresh now") { Task { await model.pullRefresh() } }
+                Button(soundsOn ? "Sounds: On" : "Sounds: Off") { soundsOn.toggle(); if soundsOn { Sound.fresh.play() } }
                 Button(confirm ? "Press again to forget it" : "Forget the passphrase on this Apple TV") {
                     if confirm { SharedVault.passphrase = nil; onForget() } else { confirm = true }
                 }
@@ -493,6 +495,7 @@ struct TVSettings: View {
 /// After ten minutes untouched: the time, the sun on today's arc from sunrise to sunset, the live number.
 struct TVAmbient: View {
     let d: NowData
+    @State private var checked = Date()
     var body: some View {
         ZStack {
             Color.black
@@ -501,6 +504,12 @@ struct TVAmbient: View {
                 TVSunArc(lat: d.lat, lon: d.lon, day: d.day).frame(width: 1100, height: 260)
                 Text("\(SK.kw(d.nowKw)) kW now · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(SK.sunColor.opacity(0.9))
             }
+        }
+        // the sun comes up while the ambient screen is showing: one slow chord
+        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { now in
+            let rise = SK.sun(SK.day(now), lat: d.lat, lon: d.lon).rise
+            if checked < rise, now >= rise { Sound.sunrise.play() }
+            checked = now
         }
     }
 }
