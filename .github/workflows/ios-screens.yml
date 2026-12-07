@@ -129,6 +129,12 @@ jobs:
             sleep 8
             xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/tvshots/$tab.png"
           done
+          for v in tvEnergy tvClimate; do
+            xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true
+            xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewTV -history -$v
+            sleep 8
+            xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/tvshots/history-$v.png"
+          done
 
       - name: Drive the Apple TV app with the remote (UI tests)
         if: always()

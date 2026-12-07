@@ -256,10 +256,12 @@ struct TVDayBars: View {
 struct TVHistory: View {
     @ObservedObject var model: NowModel
     let openMonth: (String) -> Void
-    @State private var view = "cost"
+    @State private var view = ProcessInfo.processInfo.arguments.contains("-tvClimate") ? "climate"
+        : ProcessInfo.processInfo.arguments.contains("-tvEnergy") ? "energy" : "cost"
 
     var body: some View {
         if let db = model.db {
+            // pinned to the top, so the title, the switch and the rows stay put whichever view is showing
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("History").font(.system(size: 64, weight: .bold))
@@ -271,9 +273,11 @@ struct TVHistory: View {
                     }
                     .pickerStyle(.segmented).frame(width: 640)
                 }
+                .frame(height: 84)
                 if view == "climate" { TVClimate(db: db).padding(.top, 30) } else { TVYears(db: db, energy: view == "energy").padding(.top, 30) }
             }
             .padding(.horizontal, pad).padding(.top, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             ProgressView().scaleEffect(2)
         }
@@ -300,6 +304,7 @@ struct TVYears: View {
             HStack(spacing: 26) {
                 if energy { TVKey(color: SK.sunColor, text: "Generated, kWh") } else { TVKey(color: .white.opacity(0.75), text: "Paid to the grid"); TVKey(color: SK.sunColor, text: "Saved by solar") }
             }
+            .frame(height: 30)
             ForEach(years, id: \.self) { y in
                 HStack(alignment: .bottom, spacing: 24) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -359,38 +364,53 @@ struct TVKey: View {
     }
 }
 
-/// Heat pump, backup heat and cooling hours by month, with the outdoor temperature under each
+/// Heat pump, backup heat and cooling hours: a row of twelve months for each year, on the same
+/// grid as Cost and Energy so the months sit in the same columns when you switch
 struct TVClimate: View {
     let db: SolarDB
     var body: some View {
-        let cd = db.climateData(nil)
-        let byM = Dictionary(grouping: cd.days, by: { String($0.d.prefix(7)) })
-        let ms = byM.keys.sorted()
-        let tot = { (k: KeyPath<ClimDay, Double>, m: String) in byM[m]?.reduce(0) { $0 + $1[keyPath: k] } ?? 0 }
-        let mx = max(1, ms.map { max(tot(\.heat, $0) + tot(\.aux, $0), tot(\.cool, $0)) }.max() ?? 1)
-        VStack(alignment: .leading, spacing: 20) {
+        let byM = Dictionary(grouping: db.thermostat.keys, by: { String($0.prefix(7)) })
+        let hours = { (ym: String) -> (heat: Double, aux: Double, cool: Double)? in
+            guard let ds = byM[ym] else { return nil }
+            let v = { (i: Int) in ds.reduce(0.0) { $0 + (db.th($1, i) ?? 0) } }
+            return (v(0), v(1), v(2))
+        }
+        let years = Array(db.climYears.reversed().prefix(4))
+        let mx = max(1, byM.keys.compactMap { hours($0) }.map { max($0.heat + $0.aux, $0.cool) }.max() ?? 1)
+        VStack(alignment: .leading, spacing: 26) {
             HStack(spacing: 26) { TVKey(color: Palette.heat, text: "Heat pump"); TVKey(color: Palette.aux, text: "Backup heat"); TVKey(color: Palette.cool, text: "Cooling"); Text("hours a month").font(.system(size: 24)).foregroundStyle(.secondary) }
-            HStack(alignment: .bottom, spacing: 14) {
-                ForEach(ms, id: \.self) { m in
-                    let h = tot(\.heat, m), a = tot(\.aux, m), c = tot(\.cool, m)
-                    let outs = (byM[m] ?? []).compactMap(\.out)
-                    VStack(spacing: 8) {
-                        VStack(spacing: 0) {
-                            if c > h + a { Rectangle().fill(Palette.cool).frame(height: 440 * CGFloat(c / mx)) }
-                            else {
-                                Rectangle().fill(Palette.aux).frame(height: 440 * CGFloat(a / mx))
-                                Rectangle().fill(Palette.heat).frame(height: 440 * CGFloat(h / mx))
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        Text(MonthMath.date(m + "-01", "MMM")).font(.system(size: 20)).foregroundStyle(.secondary)
-                        Text(outs.isEmpty ? " " : "\(iInt((outs.reduce(0, +) / Double(outs.count)).rounded()))°".replacingOccurrences(of: "-", with: "−"))
-                            .font(.system(size: 20, weight: .medium))
+                .frame(height: 30)
+            ForEach(years, id: \.self) { y in
+                let all = (1...12).compactMap { hours(String(format: "%@-%02d", y, $0)) }
+                HStack(alignment: .bottom, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(y).font(.system(size: 30, weight: .semibold))
+                        Text("\(MonthMath.fmt(all.reduce(0) { $0 + $1.heat + $1.aux + $1.cool })) hours").font(.system(size: 22)).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: 190, alignment: .leading)
+                    HStack(alignment: .bottom, spacing: 10) {
+                        ForEach(1...12, id: \.self) { m in
+                            let ym = String(format: "%@-%02d", y, m), v = hours(ym)
+                            VStack(spacing: 4) {
+                                VStack(spacing: 0) {
+                                    if let v {
+                                        if v.cool > v.heat + v.aux { Rectangle().fill(Palette.cool).frame(height: 120 * CGFloat(v.cool / mx)) }
+                                        else {
+                                            Rectangle().fill(Palette.aux).frame(height: 120 * CGFloat(v.aux / mx))
+                                            Rectangle().fill(Palette.heat).frame(height: 120 * CGFloat(v.heat / mx))
+                                        }
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 3))
+                                .frame(height: 120, alignment: .bottom)
+                                Text(MonthMath.date(ym + "-01", "MMMMM")).font(.system(size: 18)).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
+                .frame(height: 140)
             }
-            .frame(height: 540, alignment: .bottom)
         }
     }
 }
