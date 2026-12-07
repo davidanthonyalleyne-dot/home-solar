@@ -4,3 +4,4 @@ What's new in 1.12
 - The SolarEdge status dot now sits in the top-right corner of every tab, in the same spot each time. Tap it to open SolarEdge settings.
 - On Apple TV, History keeps its title, the Cost / Energy / Climate switch and the month columns in the same place when you switch. Climate now shows a row of twelve months for each year, like the other two. The average outdoor temperature sits on top of each bar.
 - On Apple TV, Ask Sunny jumps to your newest question and its answer, and you can swipe up and down on the remote to scroll through the conversation.
+- On Apple TV, the ambient screen switches to the night after sunset: the arc runs from sunset to tomorrow's sunrise, and the moon crosses it in tonight's real phase.

@@ -557,16 +557,24 @@ struct TVSettings: View {
 // MARK: - Ambient
 
 /// After ten minutes untouched: the time, the sun on today's arc from sunrise to sunset, the live number.
+/// Once the sun sets the arc becomes the night, sunset to tomorrow's sunrise, with the moon in
+/// tonight's phase riding it and a few stars behind.
 struct TVAmbient: View {
     let d: NowData
     @State private var checked = Date()
     var body: some View {
+        let sky = TVSky(now: TVPreview.args.contains("-night") ? SK.sun(d.day, lat: d.lat, lon: d.lon).set.addingTimeInterval(6.2 * 3600) : Date(), lat: d.lat, lon: d.lon)
         ZStack {
             Color.black
+            if sky.night { TVStars().ignoresSafeArea() }
             VStack(spacing: 30) {
                 Text(Date(), style: .time).font(.system(size: 150, weight: .thin)).foregroundStyle(.white.opacity(0.8))
-                TVSunArc(lat: d.lat, lon: d.lon, day: d.day).frame(width: 1100, height: 260)
-                Text("\(SK.kw(d.nowKw)) kW now · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(SK.sunColor.opacity(0.9))
+                TVSunArc(sky: sky).frame(width: 1100, height: 260)
+                if sky.night {
+                    Text("\(Moon.name(sky.now)) · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                } else {
+                    Text("\(SK.kw(d.nowKw)) kW now · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(SK.sunColor.opacity(0.9))
+                }
             }
         }
         // the sun comes up while the ambient screen is showing: one slow chord
@@ -578,21 +586,101 @@ struct TVAmbient: View {
     }
 }
 
-struct TVSunArc: View {
-    let lat: Double, lon: Double, day: String
+/// Where we are in the day or the night: the two ends of the arc and how far along it
+struct TVSky {
+    let now: Date, night: Bool, from: Date, to: Date
+    init(now: Date, lat: Double, lon: Double) {
+        self.now = now
+        let (rise, set) = SK.sun(SK.day(now), lat: lat, lon: lon)
+        if now < rise {
+            night = true; to = rise
+            from = SK.sun(SK.day(now.addingTimeInterval(-86400)), lat: lat, lon: lon).set
+        } else if now >= set {
+            night = true; from = set
+            to = SK.sun(SK.day(now.addingTimeInterval(86400)), lat: lat, lon: lon).rise
+        } else { night = false; from = rise; to = set }
+    }
+    var t: Double { max(0, min(1, now.timeIntervalSince(from) / max(1, to.timeIntervalSince(from)))) }
+}
+
+/// The moon's phase from the date alone: days since a known new moon, over the 29.53-day cycle
+enum Moon {
+    /// 0 new, 0.5 full, back to 1
+    static func phase(_ t: Date) -> Double {
+        let known = Date(timeIntervalSince1970: 947182440)   // new moon, 6 January 2000, 18:14 UTC
+        let p = (t.timeIntervalSince(known) / 86400).truncatingRemainder(dividingBy: 29.530588853) / 29.530588853
+        return p < 0 ? p + 1 : p
+    }
+    static func lit(_ t: Date) -> Double { (1 - cos(2 * .pi * phase(t))) / 2 }
+    static func name(_ t: Date) -> String {
+        let p = phase(t)
+        switch p {
+        case ..<0.03, 0.97...: return "New moon"
+        case ..<0.22: return "Waxing crescent"
+        case ..<0.28: return "First quarter"
+        case ..<0.47: return "Waxing gibbous"
+        case ..<0.53: return "Full moon"
+        case ..<0.72: return "Waning gibbous"
+        case ..<0.78: return "Last quarter"
+        default: return "Waning crescent"
+        }
+    }
+    /// The lit part as seen from the northern half of the world: on the right while it grows, on the left while it shrinks
+    static func litPath(center c: CGPoint, r: CGFloat, at t: Date) -> Path {
+        let side: CGFloat = phase(t) < 0.5 ? 1 : -1, k = CGFloat(1 - 2 * lit(t))
+        var p = Path()
+        let steps = 48
+        for i in 0...steps {   // the round edge
+            let a = -CGFloat.pi / 2 + CGFloat.pi * CGFloat(i) / CGFloat(steps)
+            let pt = CGPoint(x: c.x + side * r * cos(a), y: c.y + r * sin(a))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        for i in 0...steps {   // back along the shadow's edge
+            let a = CGFloat.pi / 2 - CGFloat.pi * CGFloat(i) / CGFloat(steps)
+            p.addLine(to: CGPoint(x: c.x + side * k * r * cos(a), y: c.y + r * sin(a)))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A few faint stars, the same ones every night
+struct TVStars: View {
     var body: some View {
         Canvas { ctx, size in
-            let (rise, set) = SK.sun(day, lat: lat, lon: lon)
-            let t = max(0, min(1, Date().timeIntervalSince(rise) / max(1, set.timeIntervalSince(rise))))
+            var s: UInt64 = 5
+            func r() -> CGFloat { s = (s &* 9301 &+ 49297) % 233280; return CGFloat(s) / 233280 }
+            for _ in 0..<70 {
+                let x = r() * size.width, y = r() * size.height * 0.72, d = 1.6 + r() * 2.6, o = 0.15 + r() * 0.4
+                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(.white.opacity(o)))
+            }
+        }
+    }
+}
+
+struct TVSunArc: View {
+    let sky: TVSky
+    var body: some View {
+        Canvas { ctx, size in
+            let t = CGFloat(sky.t), night = sky.night
             let w = size.width, h = size.height - 40, top: CGFloat = 20, cy = top - (h - top)
             var arc = Path(); arc.move(to: CGPoint(x: 0, y: h)); arc.addQuadCurve(to: CGPoint(x: w, y: h), control: CGPoint(x: w / 2, y: cy))
-            ctx.stroke(arc, with: .color(.white.opacity(0.25)), style: StrokeStyle(lineWidth: 3, dash: [6, 10]))
+            ctx.stroke(arc, with: .color(.white.opacity(night ? 0.18 : 0.25)), style: StrokeStyle(lineWidth: 3, dash: [6, 10]))
             var base = Path(); base.move(to: CGPoint(x: 0, y: h)); base.addLine(to: CGPoint(x: w, y: h))
-            ctx.stroke(base, with: .color(.white.opacity(0.25)), lineWidth: 2)
+            ctx.stroke(base, with: .color(.white.opacity(night ? 0.2 : 0.25)), lineWidth: 2)
             let x = 2 * (1 - t) * t * (w / 2) + t * t * w, y = (1 - t) * (1 - t) * h + 2 * (1 - t) * t * cy + t * t * h
-            ctx.fill(Path(ellipseIn: CGRect(x: x - 22, y: y - 22, width: 44, height: 44)), with: .color(SK.sunColor))
-            ctx.draw(Text(SK.clockAmPm(rise)).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: 0, y: size.height), anchor: .bottomLeading)
-            ctx.draw(Text(SK.clockAmPm(set)).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: w, y: size.height), anchor: .bottomTrailing)
+            if night {
+                let c = CGPoint(x: x, y: y), r: CGFloat = 30
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 54, y: y - 54, width: 108, height: 108)), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89).opacity(0.07)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Color(red: 0.11, green: 0.15, blue: 0.25)))
+                ctx.fill(Moon.litPath(center: c, r: r, at: sky.now), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89)))
+                ctx.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.18)), lineWidth: 1)
+            } else {
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 22, y: y - 22, width: 44, height: 44)), with: .color(SK.sunColor))
+            }
+            let l = night ? "Sunset " + SK.clockAmPm(sky.from) : SK.clockAmPm(sky.from), rr = night ? "Sunrise " + SK.clockAmPm(sky.to) : SK.clockAmPm(sky.to)
+            ctx.draw(Text(l).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: 0, y: size.height), anchor: .bottomLeading)
+            ctx.draw(Text(rr).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: w, y: size.height), anchor: .bottomTrailing)
         }
     }
 }

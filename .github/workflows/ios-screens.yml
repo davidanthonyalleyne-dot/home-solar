@@ -129,6 +129,10 @@ jobs:
             sleep 8
             xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/tvshots/$tab.png"
           done
+          xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true
+          xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewTV -ambient -night
+          sleep 8
+          xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/tvshots/ambient-night.png"
           for v in tvEnergy tvClimate; do
             xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true
             xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewTV -history -$v
