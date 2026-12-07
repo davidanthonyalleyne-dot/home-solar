@@ -569,7 +569,7 @@ struct TVAmbient: View {
             if sky.night { TVStars().ignoresSafeArea() }
             VStack(spacing: 30) {
                 Text(Date(), style: .time).font(.system(size: 150, weight: .thin)).foregroundStyle(.white.opacity(0.8))
-                TVSunArc(sky: sky).frame(width: 1100, height: 260)
+                TVSunArc(sky: sky).frame(width: 1100, height: 300).padding(.top, -40)
                 if sky.night {
                     Text("\(Moon.name(sky.now)) · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                 } else {
@@ -663,7 +663,7 @@ struct TVSunArc: View {
     var body: some View {
         Canvas { ctx, size in
             let t = CGFloat(sky.t), night = sky.night
-            let w = size.width, h = size.height - 40, top: CGFloat = 20, cy = top - (h - top)
+            let w = size.width, h = size.height - 40, top: CGFloat = 60, cy = top - (h - top)   // room above the arc for the moon's glow
             var arc = Path(); arc.move(to: CGPoint(x: 0, y: h)); arc.addQuadCurve(to: CGPoint(x: w, y: h), control: CGPoint(x: w / 2, y: cy))
             ctx.stroke(arc, with: .color(.white.opacity(night ? 0.18 : 0.25)), style: StrokeStyle(lineWidth: 3, dash: [6, 10]))
             var base = Path(); base.move(to: CGPoint(x: 0, y: h)); base.addLine(to: CGPoint(x: w, y: h))
@@ -672,7 +672,7 @@ struct TVSunArc: View {
             if night {
                 let c = CGPoint(x: x, y: y), r: CGFloat = 30
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 54, y: y - 54, width: 108, height: 108)), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89).opacity(0.07)))
-                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Color(red: 0.11, green: 0.15, blue: 0.25)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Color(red: 0.09, green: 0.11, blue: 0.17)))
                 ctx.fill(Moon.litPath(center: c, r: r, at: sky.now), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89)))
                 ctx.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.18)), lineWidth: 1)
             } else {
