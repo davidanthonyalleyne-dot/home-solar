@@ -433,20 +433,36 @@ struct TVAsk: View {
                 } else {
                     TextField("Ask about your home's energy", text: $question)
                         .onSubmit { let q = question; question = ""; Task { await ask.send(q, json: json, spoken: true) } }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 22) {
-                            ForEach(Array(ask.msgs.suffix(6).enumerated()), id: \.offset) { _, m in
-                                if m.role == "user" {
-                                    Text(m.text).font(.system(size: 29, weight: .semibold)).foregroundStyle(.secondary)
-                                } else {
-                                    richText(m.text.replacingOccurrences(of: "```chart[\\s\\S]*?```", with: "", options: .regularExpression)
-                                        .trimmingCharacters(in: .whitespacesAndNewlines), size: 33)
+                    // The remote can only scroll to things it can focus, so every paragraph is a stop;
+                    // a new question or answer brings itself into view.
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                ForEach(Array(ask.msgs.suffix(6).enumerated()), id: \.offset) { i, m in
+                                    if m.role == "user" {
+                                        TVAskLine { Text(m.text).font(.system(size: 29, weight: .semibold)).foregroundStyle(.secondary) }
+                                            .id("q\(i)").padding(.top, 8)
+                                    } else {
+                                        let paras = m.text.replacingOccurrences(of: "```chart[\\s\\S]*?```", with: "", options: .regularExpression)
+                                            .components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                                        ForEach(Array(paras.enumerated()), id: \.offset) { _, para in
+                                            TVAskLine { richText(para, size: 33) }
+                                        }
+                                    }
                                 }
+                                if ask.busy { ProgressView().id("busy") }
+                                if let n = ask.note { Text(n).font(.system(size: 26)).foregroundStyle(.secondary) }
+                                Color.clear.frame(height: 60)
                             }
-                            if ask.busy { ProgressView() }
-                            if let n = ask.note { Text(n).font(.system(size: 26)).foregroundStyle(.secondary) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // the newest question goes to the top, with its answer filling in below it
+                        .onChange(of: ask.msgs.count) { _, _ in
+                            let shown = ask.msgs.suffix(6)
+                            if let q = shown.lastIndex(where: { $0.role == "user" }) {
+                                withAnimation { proxy.scrollTo("q\(q - shown.startIndex)", anchor: .top) }
+                            }
+                        }
                     }
                 }
             }
@@ -466,6 +482,20 @@ struct TVAsk: View {
         }
         .padding(.horizontal, pad).padding(.top, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// A line of the conversation the remote can stop on, so swiping up and down scrolls through it
+struct TVAskLine<Content: View>: View {
+    @ViewBuilder var content: Content
+    @FocusState private var on: Bool
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8).padding(.horizontal, 14)
+            .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(on ? 0.08 : 0)))
+            .padding(.horizontal, -14)
+            .focusable().focused($on)
     }
 }
 
