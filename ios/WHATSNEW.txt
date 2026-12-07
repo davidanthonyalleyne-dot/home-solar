@@ -2,5 +2,5 @@ What's new in 1.12
 - Sounds: soft piano notes when fresh numbers come in, when you ask Sunny and its answer starts, when a bill is sent, when you step through months, when the system has a problem and when it's fixed, and on a new best solar day. They stay quiet on silent. Turn them off in Settings › Sounds.
 - On Apple TV, a slow chord when the sun comes up while the ambient screen is showing, and a Sounds switch in Settings.
 - The SolarEdge status dot now sits in the top-right corner of every tab, in the same spot each time. Tap it to open SolarEdge settings.
-- On Apple TV, History keeps its title, the Cost / Energy / Climate switch and the month columns in the same place when you switch. Climate now shows a row of twelve months for each year, like the other two.
+- On Apple TV, History keeps its title, the Cost / Energy / Climate switch and the month columns in the same place when you switch. Climate now shows a row of twelve months for each year, like the other two. The average outdoor temperature sits on top of each bar.
 - On Apple TV, Ask Sunny jumps to your newest question and its answer, and you can swipe up and down on the remote to scroll through the conversation.

@@ -375,13 +375,21 @@ struct TVClimate: View {
             let v = { (i: Int) in ds.reduce(0.0) { $0 + (db.th($1, i) ?? 0) } }
             return (v(0), v(1), v(2))
         }
+        // the month's average outdoor temperature, which rides on top of its bar
+        let outdoor = { (y: String) -> [String: Double] in
+            Dictionary(grouping: db.climateData(y).days, by: { String($0.d.prefix(7)) }).compactMapValues { ds in
+                let o = ds.compactMap(\.out); return o.isEmpty ? nil : o.reduce(0, +) / Double(o.count)
+            }
+        }
+        let H: CGFloat = 96   // shorter than Cost's 120 so the temperature fits inside the same row
         let years = Array(db.climYears.reversed().prefix(4))
         let mx = max(1, byM.keys.compactMap { hours($0) }.map { max($0.heat + $0.aux, $0.cool) }.max() ?? 1)
         VStack(alignment: .leading, spacing: 26) {
-            HStack(spacing: 26) { TVKey(color: Palette.heat, text: "Heat pump"); TVKey(color: Palette.aux, text: "Backup heat"); TVKey(color: Palette.cool, text: "Cooling"); Text("hours a month").font(.system(size: 24)).foregroundStyle(.secondary) }
+            HStack(spacing: 26) { TVKey(color: Palette.heat, text: "Heat pump"); TVKey(color: Palette.aux, text: "Backup heat"); TVKey(color: Palette.cool, text: "Cooling"); Text("hours a month · average outdoor temperature").font(.system(size: 24)).foregroundStyle(.secondary) }
                 .frame(height: 30)
             ForEach(years, id: \.self) { y in
                 let all = (1...12).compactMap { hours(String(format: "%@-%02d", y, $0)) }
+                let temps = outdoor(y)
                 HStack(alignment: .bottom, spacing: 24) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(y).font(.system(size: 30, weight: .semibold))
@@ -392,16 +400,22 @@ struct TVClimate: View {
                         ForEach(1...12, id: \.self) { m in
                             let ym = String(format: "%@-%02d", y, m), v = hours(ym)
                             VStack(spacing: 4) {
-                                VStack(spacing: 0) {
-                                    if let v {
-                                        if v.cool > v.heat + v.aux { Rectangle().fill(Palette.cool).frame(height: 120 * CGFloat(v.cool / mx)) }
-                                        else {
-                                            Rectangle().fill(Palette.aux).frame(height: 120 * CGFloat(v.aux / mx))
-                                            Rectangle().fill(Palette.heat).frame(height: 120 * CGFloat(v.heat / mx))
+                                VStack(spacing: 4) {
+                                    if v != nil, let t = temps[ym] {
+                                        Text("\(iInt(t.rounded()))°".replacingOccurrences(of: "-", with: "−"))
+                                            .font(.system(size: 18, weight: .medium)).foregroundStyle(.white.opacity(0.85)).frame(height: 20)
+                                    }
+                                    VStack(spacing: 0) {
+                                        if let v {
+                                            if v.cool > v.heat + v.aux { Rectangle().fill(Palette.cool).frame(height: H * CGFloat(v.cool / mx)) }
+                                            else {
+                                                Rectangle().fill(Palette.aux).frame(height: H * CGFloat(v.aux / mx))
+                                                Rectangle().fill(Palette.heat).frame(height: H * CGFloat(v.heat / mx))
+                                            }
                                         }
                                     }
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
                                 }
-                                .clipShape(RoundedRectangle(cornerRadius: 3))
                                 .frame(height: 120, alignment: .bottom)
                                 Text(MonthMath.date(ym + "-01", "MMMMM")).font(.system(size: 18)).foregroundStyle(.secondary)
                             }
