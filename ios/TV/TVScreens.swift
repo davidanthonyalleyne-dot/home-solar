@@ -564,19 +564,19 @@ struct TVAmbient: View {
     @State private var checked = Date()
     var body: some View {
         let sky = TVSky(now: TVPreview.args.contains("-night") ? SK.sun(d.day, lat: d.lat, lon: d.lon).set.addingTimeInterval(6.2 * 3600) : Date(), lat: d.lat, lon: d.lon)
+        // The whole screen is the sky: the clock near the top, the arc across most of the width
+        // with its foot near the bottom, and one line of small type under it.
         ZStack {
             Color.black
-            if sky.night { TVStars().ignoresSafeArea() }
-            VStack(spacing: 30) {
-                Text(Date(), style: .time).font(.system(size: 150, weight: .thin)).foregroundStyle(.white.opacity(0.8))
-                TVSunArc(sky: sky).frame(width: 1100, height: 300).padding(.top, -40)
-                if sky.night {
-                    Text("\(Moon.name(sky.now)) · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(.white.opacity(0.75))
-                } else {
-                    Text("\(SK.kw(d.nowKw)) kW now · \(SK.kwh(d.todayKwh)) kWh today").font(.system(size: 40, weight: .medium)).foregroundStyle(SK.sunColor.opacity(0.9))
-                }
+            if sky.night { TVStars() }
+            GeometryReader { geo in
+                let w = geo.size.width, h = geo.size.height
+                Text(Date(), style: .time).font(.system(size: 170, weight: .thin)).foregroundStyle(.white.opacity(0.82))
+                    .position(x: w / 2, y: h * 0.18)
+                TVSunArc(sky: sky, note: sky.night ? "\(Moon.name(sky.now)) · \(SK.kwh(d.todayKwh)) kWh today" : "\(SK.kw(d.nowKw)) kW now · \(SK.kwh(d.todayKwh)) kWh today")
             }
         }
+        .ignoresSafeArea()
         // the sun comes up while the ambient screen is showing: one slow chord
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { now in
             let rise = SK.sun(SK.day(now), lat: d.lat, lon: d.lon).rise
@@ -644,43 +644,62 @@ enum Moon {
     }
 }
 
-/// A few faint stars, the same ones every night
+/// Stars over the whole screen, the same ones every night. Fewer than half twinkle, each slowly
+/// and at its own pace; the rest hold steady.
 struct TVStars: View {
+    private struct Star { let x, y, d, o: CGFloat; let period, shift: Double }
+    private static let stars: [Star] = {
+        var s: UInt64 = 11
+        func r() -> CGFloat { s = (s &* 9301 &+ 49297) % 233280; return CGFloat(s) / 233280 }
+        return (0..<150).map { _ in
+            let x = r(), y = r(), d = 1.6 + r() * 3.0, o = 0.18 + r() * 0.5, tw = r() < 0.45
+            return Star(x: x, y: y, d: d, o: o, period: tw ? 4 + Double(r()) * 6 : 0, shift: Double(r()) * 8)
+        }
+    }()
     var body: some View {
-        Canvas { ctx, size in
-            var s: UInt64 = 5
-            func r() -> CGFloat { s = (s &* 9301 &+ 49297) % 233280; return CGFloat(s) / 233280 }
-            for _ in 0..<70 {
-                let x = r() * size.width, y = r() * size.height * 0.72, d = 1.6 + r() * 2.6, o = 0.15 + r() * 0.4
-                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(.white.opacity(o)))
+        TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
+            Canvas { ctx, size in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                for st in TVStars.stars {
+                    // a twinkling star dips to a little under half its brightness and comes back
+                    let k = st.period > 0 ? 0.725 + 0.275 * cos(2 * .pi * (t + st.shift) / st.period) : 1
+                    ctx.fill(Path(ellipseIn: CGRect(x: st.x * size.width, y: st.y * size.height, width: st.d, height: st.d)), with: .color(.white.opacity(st.o * k)))
+                }
             }
         }
     }
 }
 
+/// The arc across the screen: the sun by day, the moon by night, and one line of small type under it
 struct TVSunArc: View {
     let sky: TVSky
+    let note: String
     var body: some View {
         Canvas { ctx, size in
             let t = CGFloat(sky.t), night = sky.night
-            let w = size.width, h = size.height - 40, top: CGFloat = 60, cy = top - (h - top)   // room above the arc for the moon's glow
-            var arc = Path(); arc.move(to: CGPoint(x: 0, y: h)); arc.addQuadCurve(to: CGPoint(x: w, y: h), control: CGPoint(x: w / 2, y: cy))
-            ctx.stroke(arc, with: .color(.white.opacity(night ? 0.18 : 0.25)), style: StrokeStyle(lineWidth: 3, dash: [6, 10]))
-            var base = Path(); base.move(to: CGPoint(x: 0, y: h)); base.addLine(to: CGPoint(x: w, y: h))
-            ctx.stroke(base, with: .color(.white.opacity(night ? 0.2 : 0.25)), lineWidth: 2)
-            let x = 2 * (1 - t) * t * (w / 2) + t * t * w, y = (1 - t) * (1 - t) * h + 2 * (1 - t) * t * cy + t * t * h
+            let x0 = size.width * 0.0885, x1 = size.width - x0, base = size.height * 0.838, peak = size.height * 0.398, cy = 2 * peak - base
+            var arc = Path(); arc.move(to: CGPoint(x: x0, y: base)); arc.addQuadCurve(to: CGPoint(x: x1, y: base), control: CGPoint(x: size.width / 2, y: cy))
+            ctx.stroke(arc, with: .color(.white.opacity(night ? 0.2 : 0.25)), style: StrokeStyle(lineWidth: 3, dash: [6, 10]))
+            var line = Path(); line.move(to: CGPoint(x: x0, y: base)); line.addLine(to: CGPoint(x: x1, y: base))
+            ctx.stroke(line, with: .color(.white.opacity(night ? 0.2 : 0.25)), lineWidth: 2)
+            let x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * (size.width / 2) + t * t * x1
+            let y = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * cy + t * t * base
             if night {
-                let c = CGPoint(x: x, y: y), r: CGFloat = 30
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 54, y: y - 54, width: 108, height: 108)), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89).opacity(0.07)))
-                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(Color(red: 0.09, green: 0.11, blue: 0.17)))
-                ctx.fill(Moon.litPath(center: c, r: r, at: sky.now), with: .color(Color(red: 0.95, green: 0.94, blue: 0.89)))
-                ctx.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(.white.opacity(0.18)), lineWidth: 1)
+                // only the lit part is drawn, no disc and no ring, in a wide soft haze that fades to nothing
+                let r: CGFloat = 36, warm = Color(red: 0.95, green: 0.94, blue: 0.89)
+                let side: CGFloat = Moon.phase(sky.now) < 0.5 ? 1 : -1, lit = CGFloat(Moon.lit(sky.now))
+                let g = CGPoint(x: x + side * r * 0.8 * (1 - lit), y: y)   // the haze sits on the lit side
+                ctx.fill(Path(ellipseIn: CGRect(x: g.x - 210, y: g.y - 210, width: 420, height: 420)),
+                         with: .radialGradient(Gradient(stops: [.init(color: warm.opacity(0.2), location: 0), .init(color: warm.opacity(0.09), location: 0.25), .init(color: warm.opacity(0.03), location: 0.6), .init(color: warm.opacity(0), location: 1)]), center: g, startRadius: 0, endRadius: 210))
+                ctx.fill(Moon.litPath(center: CGPoint(x: x, y: y), r: r, at: sky.now), with: .color(warm))
             } else {
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 22, y: y - 22, width: 44, height: 44)), with: .color(SK.sunColor))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 26, y: y - 26, width: 52, height: 52)), with: .color(SK.sunColor))
             }
             let l = night ? "Sunset " + SK.clockAmPm(sky.from) : SK.clockAmPm(sky.from), rr = night ? "Sunrise " + SK.clockAmPm(sky.to) : SK.clockAmPm(sky.to)
-            ctx.draw(Text(l).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: 0, y: size.height), anchor: .bottomLeading)
-            ctx.draw(Text(rr).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)), at: CGPoint(x: w, y: size.height), anchor: .bottomTrailing)
+            let small = { (s: String) in Text(s).font(.system(size: 26)).foregroundStyle(.white.opacity(0.5)) }
+            ctx.draw(small(l), at: CGPoint(x: x0, y: base + 22), anchor: .topLeading)
+            ctx.draw(small(note), at: CGPoint(x: size.width / 2, y: base + 22), anchor: .top)
+            ctx.draw(small(rr), at: CGPoint(x: x1, y: base + 22), anchor: .topTrailing)
         }
     }
 }
