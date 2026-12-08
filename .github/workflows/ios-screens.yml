@@ -3,9 +3,16 @@ name: iOS screenshots
 # Builds the iPhone app for the simulator and photographs the native screens with sample
 # numbers (Debug build, launched with -previewNow), light and dark. Run by hand; the pictures
 # are attached to the run as "screens".
+# Tick "stress" to also feed the apps awkward data (scripts/preview_variants.py) on the iPhone,
+# iPad and Apple TV, at several text sizes; results are attached as stress-N, sizes and tvshots/stress.
 
 on:
   workflow_dispatch:
+    inputs:
+      stress:
+        description: "Also run the awkward-data stress tests (about an hour and a half)"
+        type: boolean
+        default: false
 
 jobs:
   screens:
@@ -89,6 +96,7 @@ jobs:
   # Awkward data on every screen: nothing connected, sections missing, nulls, a stopped update,
   # huge and tiny numbers. Reads every word on every screen and keeps a small picture of each.
   stress:
+    if: inputs.stress
     runs-on: xcode-27
     timeout-minutes: 75
     continue-on-error: true
@@ -149,6 +157,7 @@ jobs:
 
   # The same walk on the sample at very large and very small text, on a small iPhone and on an iPad
   sizes:
+    if: inputs.stress
     runs-on: xcode-27
     timeout-minutes: 75
     continue-on-error: true
@@ -275,7 +284,7 @@ jobs:
           done
 
       - name: Awkward data on the Apple TV
-        if: always()
+        if: always() && inputs.stress
         continue-on-error: true
         run: |
           python3 ../scripts/preview_variants.py /tmp/solar-variants
