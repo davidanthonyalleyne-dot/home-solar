@@ -563,7 +563,11 @@ struct TVAmbient: View {
     let d: NowData
     @State private var checked = Date()
     var body: some View {
-        let sky = TVSky(now: TVPreview.args.contains("-night") ? SK.sun(d.day, lat: d.lat, lon: d.lon).set.addingTimeInterval(6.2 * 3600) : Date(), lat: d.lat, lon: d.lon)
+        let today = SK.sun(d.day, lat: d.lat, lon: d.lon)
+        // -night and -day pin the sky for the screenshots
+        let at = TVPreview.args.contains("-night") ? today.set.addingTimeInterval(6.2 * 3600)
+            : TVPreview.args.contains("-day") ? today.rise.addingTimeInterval(today.set.timeIntervalSince(today.rise) * 0.4) : Date()
+        let sky = TVSky(now: at, lat: d.lat, lon: d.lon)
         // The whole screen is the sky: the clock near the top, the arc across most of the width
         // with its foot near the bottom, and one line of small type under it.
         ZStack {
