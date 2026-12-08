@@ -1,4 +1,7 @@
 What's new in 1.12.3
 - The status dot no longer turns yellow every evening. It was treating the normal overnight pause in new numbers as "numbers are late".
 - If the hourly update stops for more than a day and a half, the dot now says so. It used to go back to green.
-- The dot, Settings and the Apple TV now all work the status out the same way.
+- Apple TV: today's line no longer drops to zero at its end, and you get a message instead of a spinner that never stops when the data can't be reached.
+- With very large text turned on, labels and numbers are no longer cut off or broken across lines.
+- A SolarEdge alert now shows its name in Settings, not only its details.
+- Small fixes to totals just after midnight on the 1st, rounding, and wording when there is no last reading.
