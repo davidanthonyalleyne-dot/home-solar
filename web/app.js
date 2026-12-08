@@ -1558,7 +1558,9 @@
       : "Updated\n" + new Date(s.updated).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZNAME });
     const app = ["Data", "chart", fresh, mins == null ? "unknown" : (has("Numbers are") || off) ? "warn" : "ok"];
     const issue = sys.items.find((x) => x.level === "bad") || sys.items.find((x) => x.level === "warn");
-    const line = issue ? (issue.note || esc(issue.title)) : !daylight
+    // a SolarEdge alert's name is the news, so it leads; the other notes already say what's wrong
+    const named = issue && issue.level === "bad" && issue.title !== "No production today" && issue.title !== "Inverter fault";
+    const line = issue ? (!issue.note ? esc(issue.title) : named ? `${esc(issue.title)}. ${issue.note}` : issue.note) : !daylight
       ? (now < sun.rise ? `Night: no new numbers until sunrise at ${clock(sun.rise)}. That's normal.` : "Evening: today's numbers are in. New ones start at sunrise tomorrow. That's normal.")
       : "Everything is working.";
     return { links: [panels, inverter, edge, app], line, level: sys.level };
