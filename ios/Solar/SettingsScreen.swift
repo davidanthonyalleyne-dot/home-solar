@@ -90,7 +90,7 @@ struct SettingsScreen: View {
             } header: { Text("Display") } footer: { Text("On an iPhone turned sideways, Now and Month split into two columns. The Live Activity shows the live number on the Lock Screen and in the Dynamic Island while the sun is up; it starts when you open Solar after sunrise and ends at sunset. Sounds are soft piano notes for moments like fresh numbers, Sunny's answers and a problem with the system; they stay quiet when your iPhone is on silent.") }
             Section("App") {
                 NavigationLink(value: "alerts") { SetRow(icon: "bell", title: "Alerts") { Text(Alerts.shared.on ? "On" : "Off") } }
-                NavigationLink(value: "ask") { SetRow(icon: "bubble.left", title: "Sunny") { Text(SunnyEngine.appleStatus.ok && (SunnyEngine.chosen == .apple || j["askKey"] == nil) ? "Apple Intelligence" : j["askKey"] != nil ? "Claude" : "Not set up") } }
+                NavigationLink(value: "ask") { SetRow(icon: "bubble.left", title: "Sunny") { Text(SunnyEngine.appleStatus.ok && (SunnyEngine.chosen == .apple || (j["askKey"] as? String) == nil) ? "Apple Intelligence" : j["askKey"] != nil ? "Claude" : "Not set up") } }
                 NavigationLink(value: "security") { SetRow(icon: "lock", title: "Security") { Text("Sign in with Apple") } }
                 NavigationLink(value: "export") { SetRow(icon: "tablecells", title: "Export data") { Text("Excel") } }
             }
@@ -241,7 +241,7 @@ struct SettingsPage: View {
             ExportPage(json: json)
         case "ask":
             let count = ChatStore.load().count
-            let apple = SunnyEngine.appleStatus, hasKey = json["askKey"] != nil
+            let apple = SunnyEngine.appleStatus, hasKey = (json["askKey"] as? String)?.isEmpty == false
             Section {
                 if hasKey {
                     Picker("Answers from", selection: Binding(get: { engine }, set: { engine = $0; SunnyEngine.chosen = $0 })) {
