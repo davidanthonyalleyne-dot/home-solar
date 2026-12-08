@@ -119,19 +119,11 @@ final class NowModel: ObservableObject {
         var tomorrow: (Int?, Double?, Double?)? = nil
         if let t = w["tomorrow"] as? [Any], t.count >= 4 { tomorrow = ((t[3] as? NSNumber)?.intValue, num(t[1]), num(t[2])) }
 
-        // the status dot, as the web app works it out
-        let sun = SK.sun(day, lat: snap.lat ?? 43.64, lon: snap.lon ?? -79.43), now = Date()
-        let daylight = now > sun.rise && now < sun.set
-        let age = updated.map { now.timeIntervalSince($0) } ?? 0
-        let wd = (w["daily"] as? [String: [Any]])?[day]
-        let snowy = wd.map { (num($0.count > 5 ? $0[5] : nil) ?? 0) > 0 || [71, 73, 75, 77, 85, 86].contains(($0.count > 2 ? $0[2] as? NSNumber : nil)?.intValue ?? -1) } ?? false
         let fresh = (s["todayDate"] as? String ?? day) == day
-        var status = (level: "ok", label: "System normal")
-        if s["alertsChecked"] == nil { status = ("unknown", "Alerts not checked yet") }
-        if !offline, age > 90 * 60, age < 36 * 3600 { status = ("warn", "Numbers are late") }
-        if offline { status = ("warn", s["needsConnect"] as? Bool == true ? "SolarEdge needs you to sign in again" : "No live data from SolarEdge") }
-        if fresh, daylight, !offline, age < 75 * 60, now.timeIntervalSince(sun.rise) > 3 * 3600, snap.todayKwh < 0.05, !snowy { status = ("bad", "No production today") }
-        if let alerts = s["alerts"] as? [Any], !alerts.isEmpty { status = ("bad", "SolarEdge alert") }
+        // The status dot: one rule book for the dot, Settings and the Apple TV (SolarStatus). This used
+        // to be a second copy that left out "only in daylight", so the dot went yellow every evening.
+        let status = SolarStatus.items(json).map { (level: $0.level, label: $0.items.map(\.title).joined(separator: ", ")) }
+            ?? (level: "unknown", label: "No numbers yet")
 
         return NowData(day: day, nowKw: snap.nowKw, todayKwh: snap.todayKwh, fresh: fresh, offline: offline, updated: updated,
                        peakKw: num(s["peakKw"]), acKw: num(sys?["acKw"]), month: num(s["month"]) ?? 0, year: num(s["year"]) ?? 0,

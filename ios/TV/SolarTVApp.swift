@@ -42,6 +42,12 @@ enum TVPreview {
         m.preview = true
         if let u = Bundle.main.url(forResource: "sample-data", withExtension: "json"), let d = try? Data(contentsOf: u) {
             m.json = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+            // the sample's last reading, moved to five minutes ago, and the dot from the real rules
+            if var j = m.json, var so = j["solar"] as? [String: Any] {
+                let f = ISO8601DateFormatter(); f.timeZone = SolarConfig.tz
+                so["updated"] = f.string(from: Date().addingTimeInterval(-300)); so["todayDate"] = SK.day(Date()); j["solar"] = so; m.json = j
+                if let st = SolarStatus.items(j) { m.data?.status = (st.level, st.items.map(\.title).joined(separator: ", ")) }
+            }
         }
         return m
     }

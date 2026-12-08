@@ -1,2 +1,4 @@
-What's new in 1.12.2
-- Settings › SolarEdge no longer shows "Not answering" in yellow when SolarEdge is fine. The four status marks now turn yellow only when something is actually wrong.
+What's new in 1.12.3
+- The status dot no longer turns yellow every evening. It was treating the normal overnight pause in new numbers as "numbers are late".
+- If the hourly update stops for more than a day and a half, the dot now says so. It used to go back to green.
+- The dot, Settings and the Apple TV now all work the status out the same way.

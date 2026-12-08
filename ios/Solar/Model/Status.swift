@@ -30,6 +30,11 @@ enum SolarStatus {
         let age = updated.map { now.timeIntervalSince($0) } ?? 0
         let needsConnect = s["needsConnect"] as? Bool ?? false, trouble = s["authTroubleSince"] as? String
         let fresh = s["todayDate"] as? String == day && !needsConnect && trouble == nil && age < 75 * 60
+        // a day and a half with nothing new is a stopped update whatever the hour; this used to fall back to "System normal"
+        if let updated, !needsConnect, trouble == nil, age >= 36 * 3600 {
+            items.append(StatusItem(level: "warn", title: "Numbers are from \(MonthMath.shortDay(SK.day(updated)))",
+                                    note: "Nothing new has arrived since \(when(s["updated"])). The hourly update on GitHub may have stopped; look at the Actions tab of your repository. Your panels are probably fine."))
+        }
         // only in daylight: after sunset the day's last reading stays put until morning, and that's normal
         if daylight, now.timeIntervalSince(sun.rise) > 90 * 60, !needsConnect, trouble == nil, age > 90 * 60, age < 36 * 3600 {
             items.append(StatusItem(level: "warn", title: "Numbers are \(Fmt.ago(updated!).replacingOccurrences(of: " ago", with: "")) old",

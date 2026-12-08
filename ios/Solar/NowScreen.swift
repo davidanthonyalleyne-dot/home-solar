@@ -421,10 +421,23 @@ struct PreviewNow: View {
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-settingsPage"), i + 1 < args.count { m.settingsPath = [args[i + 1]] }
         if let u = Bundle.main.url(forResource: "sample-data", withExtension: "json"), let d = try? Data(contentsOf: u) {
-            m.json = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
+            m.json = PreviewNow.freshened(try? JSONSerialization.jsonObject(with: d) as? [String: Any])
         }
+        // the dot comes from the same rules as the real app, not a hard-coded "normal"
+        if let j = m.json, let st = SolarStatus.items(j) { m.data?.status = (st.level, st.items.map(\.title).joined(separator: ", ")) }
         return m
     }()
+    /// The sample was made on one day; move its "last reading" to five minutes ago so the screens
+    /// and the status rules see what they'd see on a normal day. -previewAge 200 makes it 200 minutes old.
+    static func freshened(_ json: [String: Any]?) -> [String: Any]? {
+        guard var j = json, var s = j["solar"] as? [String: Any] else { return json }
+        let a = ProcessInfo.processInfo.arguments
+        let mins = a.firstIndex(of: "-previewAge").flatMap { $0 + 1 < a.count ? Double(a[$0 + 1]) : nil } ?? 5
+        let f = ISO8601DateFormatter(); f.timeZone = SolarConfig.tz
+        s["updated"] = f.string(from: Date().addingTimeInterval(-mins * 60)); s["todayDate"] = SK.day(Date())
+        j["solar"] = s
+        return j
+    }
     @State private var tab = PreviewNow.startTab
     var body: some View {
         TabView(selection: $tab) {

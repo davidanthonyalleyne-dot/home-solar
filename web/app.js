@@ -357,6 +357,9 @@
     const age = s.updated ? Date.now() - Date.parse(s.updated) : 0;
     const fresh = s.todayDate === d && !s.needsConnect && !s.authTroubleSince && age < 75 * 60000;
     // only in daylight: after sunset the day's last reading stays put until morning, and that's normal
+    // a day and a half with nothing new is a stopped update whatever the hour; this used to fall back to "System normal"
+    if (!s.needsConnect && !s.authTroubleSince && s.updated && age >= 36 * 3600000) items.push({ level: "warn", title: `Numbers are from ${esc(shortDay(new Date(s.updated).toLocaleDateString("en-CA", { timeZone: TZNAME })))}`,
+      note: `Nothing new has arrived since ${when(s.updated)}. The hourly update on GitHub may have stopped; look at the Actions tab of your repository. Your panels are probably fine.` });
     if (daylight && now - sun.rise > 90 * 60000 && !s.needsConnect && !s.authTroubleSince && age > 90 * 60000 && age < 36 * 3600000) items.push({ level: "warn", title: `Numbers are ${esc(ago(s.updated).replace(" ago", ""))} old`,
       note: `GitHub hasn't run the hourly update since ${when(s.updated)}, so today's figures stop there. Solar has asked it to run now; fresh numbers usually follow within a few minutes. Your panels are probably fine.` });
     const snowy = wd && ((wd[5] || 0) > 0 || [71, 73, 75, 77, 85, 86].includes(wd[2]));
@@ -637,7 +640,7 @@
       if (s) s.forEach(([v, c]) => { g += `<rect x="${(x + 1).toFixed(1)}" y="${Y(acc + v).toFixed(1)}" width="${Math.max(1.5, bw - 2).toFixed(1)}" height="${Math.max(0, Y(acc) - Y(acc + v)).toFixed(1)}" class="b-${c}"/>`; acc += v; });
       g += `<rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="hit" data-day="${r.d}" role="button" aria-label="${esc(dayName(r.d))}"/>`;
     });
-    g += `<line x1="0" x2="${pw}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="avgline"/>` + svgText(pw + 6, Y(avg) + 4, "avg " + kwh(avg).replace(/\.\d$/, (x) => avg < 10 ? x : ""), "strong", "start");
+    g += `<line x1="0" x2="${pw}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="avgline"/>` + svgText(pw + 6, Y(avg) + 4, "avg " + (avg < 10 ? fmt(avg, 1) : fmt(avg))   /* rounded, as the iPhone app does; this used to chop 35.6 to 35 */, "strong", "start");
     [1, 8, 15, 22, 29].filter((d) => d <= n).forEach((d) => { g += svgText((d - 0.5) * bw, H - 4, d); });
     const legend = [(hasImp) && `<span><i class="lg-grid"></i>Grid</span>`, (hasHome || !hasImp) && `<span><i class="lg-sun"></i>Solar</span>`, `<span class="u">kWh a day</span>`].filter(Boolean).join("");
     return `<section><div class="legend">${legend}</div>
@@ -1993,7 +1996,7 @@ Types: "bars" compares two to eight things (months, years, bills), stacked when 
     } catch (err) {
       // leaving Solar mid-answer kills the request; say nothing and ask again on return
       if (ask.leftWhileBusy) { ask.cutVoice = !!voice; }
-      else ask.msgs.push({ role: "assistant", text: (err && err.message) || "That didn't work. Try again in a moment.", error: true });
+      else ask.msgs.push({ role: "assistant", text: err instanceof TypeError ? "Sunny couldn't reach Claude. Check your connection and ask again." : (err && err.message) || "That didn't work. Try again in a moment.", error: true });
     }
     ask.leftWhileBusy = false;
     ask.busy = false; ask.draft = ""; saveAsk(); render();
@@ -2296,6 +2299,7 @@ Types: "bars" compares two to eight things (months, years, bills), stacked when 
   document.addEventListener("touchend", (e) => {
     const tabs = document.querySelector(".tabs"), c = e.changedTouches[0];
     if (!tabs || !c || document.body.classList.contains("locked") || document.body.classList.contains("typing")) return;
+    if (e.target.closest && e.target.closest(".sheet-wrap")) return;   // an open sheet is meant to cover the tabs
     const r = tabs.getBoundingClientRect();
     if (c.clientY >= r.top && c.clientY <= r.bottom && c.clientX >= r.left && c.clientX <= r.right && !tabs.contains(e.target)) {
       const el = e.target, what = `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.className && typeof el.className === "string" ? "." + el.className.split(" ").join(".") : ""}`;
