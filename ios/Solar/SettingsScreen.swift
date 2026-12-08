@@ -36,7 +36,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder func root(_ j: [String: Any]) -> some View {
         let s = j["solar"] as? [String: Any]
-        let ok = (s?["connected"] as? Bool ?? false) && !(s?["needsConnect"] as? Bool ?? false) && s?["authTroubleSince"] == nil
+        let ok = (s?["connected"] as? Bool ?? false) && !(s?["needsConnect"] as? Bool ?? false) && (s?["authTroubleSince"] as? String) == nil
         let bills = (j["bills"] as? [[String: Any]] ?? []).filter { ($0["preSolar"] as? Bool) != true }
         let t = j["thermostat"] as? [String: Any]
         let y = j["system"] as? [String: Any] ?? [:]
@@ -48,7 +48,7 @@ struct SettingsScreen: View {
                     SetRow(icon: "sun.max", title: "SolarEdge") {
                         HStack(spacing: 6) {
                             if s != nil { Circle().fill(Fmt.statusColor(ok ? (st?.level ?? "ok") : "bad")).frame(width: 8, height: 8) }
-                            Text(ok ? "Signed in" : s?["authTroubleSince"] != nil ? "Not answering" : (s?["needsConnect"] as? Bool ?? false) ? "Sign in again" : "Not set up")
+                            Text(ok ? "Signed in" : (s?["authTroubleSince"] as? String) != nil ? "Not answering" : (s?["needsConnect"] as? Bool ?? false) ? "Sign in again" : "Not set up")
                         }
                     }
                 }
@@ -286,7 +286,7 @@ struct SettingsPage: View {
 
     @ViewBuilder func solarEdge(_ s: [String: Any]) -> some View {
         if let st = SolarStatus.items(json) {
-            let linkOk = !(s["needsConnect"] as? Bool ?? false) && s["authTroubleSince"] == nil && (s["connected"] as? Bool) != false
+            let linkOk = !(s["needsConnect"] as? Bool ?? false) && (s["authTroubleSince"] as? String) == nil && (s["connected"] as? Bool) != false
             let head = st.level == "bad" ? st.items.first { $0.level == "bad" }!.title : st.level == "warn" ? st.items.first { $0.level == "warn" }!.title
                 : linkOk ? "Connected" : "Not connected"
             let sub = st.level == "ok" ? "Everything is working" : st.level == "unknown" ? "Waiting for the first check" : linkOk ? "Connected, but something needs a look" : "Not getting new numbers"

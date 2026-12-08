@@ -1,3 +1,2 @@
-What's new in 1.12.1
-- On Apple TV, the resting screen now fills the whole display: the clock near the top, the arc across the screen, and one small line under it with sunset, the moon's phase and today's total, and sunrise.
-- At night the moon is just its lit part with a soft glow, with no ring around it, and stars cover the whole sky. Some of them twinkle slowly.
+What's new in 1.12.2
+- Settings › SolarEdge no longer shows "Not answering" in yellow when SolarEdge is fine. The four status marks now turn yellow only when something is actually wrong.

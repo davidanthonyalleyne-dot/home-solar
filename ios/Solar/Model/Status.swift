@@ -69,7 +69,7 @@ extension SolarStatus {
         let sun = SK.sun(SK.day(Date())), now = Date()
         let daylight = now > sun.rise && now < sun.set
         let has = { (t: String) in st.items.first { $0.title.localizedCaseInsensitiveContains(t) } }
-        let needsConnect = s["needsConnect"] as? Bool ?? false, trouble = s["authTroubleSince"] != nil
+        let needsConnect = s["needsConnect"] as? Bool ?? false, trouble = s["authTroubleSince"] as? String != nil   // the key is there but null when all is well
         let kw = n(s["nowKw"]) ?? 0
 
         let panels: ChainLink
