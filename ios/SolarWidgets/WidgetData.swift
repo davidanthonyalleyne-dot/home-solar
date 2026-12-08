@@ -284,7 +284,7 @@ struct Snapshot: Codable {
         return Snapshot(today: day, updated: s["updated"] as? String, todayDate: s["todayDate"] as? String,
                         nowKw: fresh ? num(s["nowKw"]) ?? 0 : 0, todayKwh: fresh ? num(s["today"]) ?? 0 : 0,
                         expectedKwh: expected(day, radiation: todayRad), lat: lat, lon: lon, curve: curve,
-                        month: Month(ym: ym, name: SK.monthName(ym), kwh: num(s["month"]) ?? 0, saved: num(months[ym]?["saved"]), days: monthDays),
+                        month: Month(ym: ym, name: SK.monthName(ym), kwh: (s["todayDate"] as? String ?? day).prefix(7) == ym ? num(s["month"]) ?? 0 : 0, saved: num(months[ym]?["saved"]), days: monthDays),
                         bill: full.map { Bill(ym: $0, name: SK.monthName($0), grid: num(months[$0]?["grid"]), saved: num(months[$0]?["saved"]), without: num(months[$0]?["without"])) },
                         days: Array(days.prefix(3)), weather: current)
     }

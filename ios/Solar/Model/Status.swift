@@ -55,7 +55,7 @@ enum SolarStatus {
             items.append(StatusItem(level: "warn", title: "No live data from SolarEdge", note: "SolarEdge has refused to renew the app's access since \(when(t)), so the numbers are from \(when(s["updated"])). Your panels are fine. Signing in again usually fixes it."))
         }
         if items.isEmpty {
-            items.append(s["alertsChecked"] != nil ? StatusItem(level: "ok", title: "System normal", note: "")
+            items.append(s["alertsChecked"] as? String != nil ? StatusItem(level: "ok", title: "System normal", note: "")
                          : StatusItem(level: "unknown", title: "Alerts not checked yet", note: ""))
         }
         let level = items.contains { $0.level == "bad" } ? "bad" : items.contains { $0.level == "warn" } ? "warn" : items[0].level

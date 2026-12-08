@@ -86,9 +86,137 @@ jobs:
           name: screens
           path: ${{ runner.temp }}/screens
 
+  # Awkward data on every screen: nothing connected, sections missing, nulls, a stopped update,
+  # huge and tiny numbers. Reads every word on every screen and keeps a small picture of each.
+  stress:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use the newest released Xcode and SDK
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "::error::No released Xcode on this runner"; exit 1; fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Make the awkward data and the project
+        run: |
+          python3 ../scripts/preview_variants.py /tmp/solar-variants
+          brew install xcodegen
+          xcodegen generate
+      - name: Walk every screen with each case
+        run: |
+          DEV=$(xcrun simctl list devices available | awk '/^-- iOS 2[6-9]/{f=1;next} /^--/{f=0} f' | grep -E "iPhone 1[6-9] Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          ONLY=$(ls /tmp/solar-variants/*.json | xargs -n1 basename | sed 's/.json//' | awk -v s=${{ matrix.shard }} 'NR%4==s' | paste -sd, -)
+          echo "cases: $ONLY"
+          set +e
+          TEST_RUNNER_SOLAR_VARIANTS=/tmp/solar-variants TEST_RUNNER_SOLAR_ONLY="$ONLY" \
+          xcodebuild test -project Solar.xcodeproj -scheme Solar -configuration Debug -destination "id=$DEV" -only-testing:SolarUITests/VariantTests \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1
+          set -e
+          grep -E "SOLAR_|error:|Test Case|\*\* TEST|Executed" "$RUNNER_TEMP/test.log" | head -300
+          for d in ~/Library/Logs/DiagnosticReports ~/Library/Developer/CoreSimulator/Devices/*/data/Library/Logs/CrashReporter; do
+            find "$d" -type f -name "Solar*" -mmin -90 -exec cp {} /tmp/solar-variants/ \; 2>/dev/null
+          done
+          for f in /tmp/solar-variants/Solar*.ips; do [ -f "$f" ] || continue; echo "== $f"; python3 - "$f" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1]).read().split("\n", 1)
+          b = json.loads(raw[1])
+          print(json.dumps(b.get("exception")), json.dumps(b.get("asi"))[:1500])
+          imgs = b.get("usedImages", [])
+          for t in b.get("threads", []):
+              if not t.get("triggered"): continue
+              for fr in t.get("frames", [])[:30]:
+                  print(" ", imgs[fr["imageIndex"]].get("name", "?"), fr.get("symbol", ""), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          done
+          rm -f /tmp/solar-variants/*.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-${{ matrix.shard }}
+          path: /tmp/solar-variants
+          retention-days: 3
+
+  # The same walk on the sample at very large and very small text, on a small iPhone and on an iPad
+  sizes:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use the newest released Xcode and SDK
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "::error::No released Xcode on this runner"; exit 1; fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Make the awkward data and the project
+        run: |
+          python3 ../scripts/preview_variants.py /tmp/solar-variants
+          brew install xcodegen
+          xcodegen generate
+      - name: Text sizes, a small iPhone and an iPad
+        run: |
+          list() { xcrun simctl list devices available | awk '/^-- iOS 2[6-9]/{f=1;next} /^--/{f=0} f'; }
+          id() { sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'; }
+          PRO=$(list | grep -E "iPhone 1[6-9] Pro \(" | tail -1 | id)
+          SMALL=$(list | grep -E "iPhone (1[6-9]e|SE)" | tail -1 | id)
+          PAD=$(list | grep -E "iPad Pro 1[13]-inch" | tail -1 | id)
+          [ -n "$PAD" ] || PAD=$(list | grep -E "iPad" | tail -1 | id)
+          list | grep -E "$PRO|$SMALL|$PAD"
+          run() {  # tag, device, text size, cases
+            [ -n "$2" ] || { echo "no device for $1"; return; }
+            set +e
+            TEST_RUNNER_SOLAR_VARIANTS=/tmp/solar-variants TEST_RUNNER_SOLAR_ONLY="$4" TEST_RUNNER_SOLAR_TAG="$1" TEST_RUNNER_SOLAR_SIZE="$3" \
+            xcodebuild test -project Solar.xcodeproj -scheme Solar -configuration Debug -destination "id=$2" -only-testing:SolarUITests/VariantTests \
+              -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test-$1.log" 2>&1
+            set -e
+            echo "== $1"; grep -E "SOLAR_|error:|\*\* TEST|Executed" "$RUNNER_TEMP/test-$1.log" | head -120
+          }
+          run huge-text "$PRO" UICTContentSizeCategoryAccessibilityXL today,alerts
+          run big-text "$PRO" UICTContentSizeCategoryXXXL today,huge
+          run small-text "$PRO" UICTContentSizeCategoryXS today
+          run small-phone "$SMALL" UICTContentSizeCategoryL today,huge,alerts
+          run small-phone-big-text "$SMALL" UICTContentSizeCategoryXXXL today
+          run ipad "$PAD" UICTContentSizeCategoryL today,huge,alerts,empty,trouble
+          for d in ~/Library/Logs/DiagnosticReports ~/Library/Developer/CoreSimulator/Devices/*/data/Library/Logs/CrashReporter; do
+            find "$d" -type f -name "Solar*" -mmin -90 -exec cp {} /tmp/solar-variants/ \; 2>/dev/null
+          done
+          for f in /tmp/solar-variants/Solar*.ips; do [ -f "$f" ] || continue; echo "== $f"; python3 - "$f" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1]).read().split("\n", 1)
+          b = json.loads(raw[1])
+          print(json.dumps(b.get("exception")), json.dumps(b.get("asi"))[:1500])
+          imgs = b.get("usedImages", [])
+          for t in b.get("threads", []):
+              if not t.get("triggered"): continue
+              for fr in t.get("frames", [])[:30]:
+                  print(" ", imgs[fr["imageIndex"]].get("name", "?"), fr.get("symbol", ""), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          done
+          rm -f /tmp/solar-variants/*.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sizes
+          path: /tmp/solar-variants
+          retention-days: 3
+
   tv:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios
@@ -143,6 +271,27 @@ jobs:
             sleep 8
             xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/tvshots/history-$v.png"
           done
+
+      - name: Awkward data on the Apple TV
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 ../scripts/preview_variants.py /tmp/solar-variants
+          DEV=$(xcrun simctl list devices available | awk '/^-- tvOS/{f=1;next} /^--/{f=0} f' | grep -E "Apple TV 4K" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          mkdir -p "$RUNNER_TEMP/tvshots/stress"
+          for v in today needsconnect trouble noweather nosystem nothermo solarnulls moneynulls empty nothing dayone lastmonth threedays huge zero alerts; do
+            for s in now month "history" "history -tvEnergy" "history -tvClimate" settings "now -ambient"; do
+              xcrun simctl terminate "$DEV" ca.davidalleyne.solar 2>/dev/null || true
+              OUT=$(xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewTV -$s -previewData /tmp/solar-variants/$v.json)
+              PID=${OUT##*: }
+              sleep 6
+              kill -0 "$PID" 2>/dev/null || echo "SOLAR_TV_CRASH $v $s"
+              xcrun simctl io "$DEV" screenshot --type=jpeg "$RUNNER_TEMP/tvshots/stress/$v-$(echo $s | tr -d ' -').jpg" >/dev/null 2>&1
+            done
+            echo "done $v"
+          done
+          find ~/Library/Logs/DiagnosticReports -type f -name "Solar*" -mmin -60 -exec cp {} "$RUNNER_TEMP/tvshots/stress/" \; 2>/dev/null || true
+          ls "$RUNNER_TEMP/tvshots/stress" | wc -l
 
       - name: Drive the Apple TV app with the remote (UI tests)
         if: always()

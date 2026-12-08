@@ -120,13 +120,17 @@ final class NowModel: ObservableObject {
         if let t = w["tomorrow"] as? [Any], t.count >= 4 { tomorrow = ((t[3] as? NSNumber)?.intValue, num(t[1]), num(t[2])) }
 
         let fresh = (s["todayDate"] as? String ?? day) == day
+        // "This month" and "This year" are totals from the last update; just after midnight on the 1st
+        // that update is still last month's (or last year's), so the honest number is 0 until the next one.
+        let asOf = s["todayDate"] as? String ?? day
+        let sameMonth = asOf.prefix(7) == day.prefix(7), sameYear = asOf.prefix(4) == day.prefix(4)
         // The status dot: one rule book for the dot, Settings and the Apple TV (SolarStatus). This used
         // to be a second copy that left out "only in daylight", so the dot went yellow every evening.
         let status = SolarStatus.items(json).map { (level: $0.level, label: $0.items.map(\.title).joined(separator: ", ")) }
             ?? (level: "unknown", label: "No numbers yet")
 
         return NowData(day: day, nowKw: snap.nowKw, todayKwh: snap.todayKwh, fresh: fresh, offline: offline, updated: updated,
-                       peakKw: num(s["peakKw"]), acKw: num(sys?["acKw"]), month: num(s["month"]) ?? 0, year: num(s["year"]) ?? 0,
+                       peakKw: num(s["peakKw"]), acKw: num(sys?["acKw"]), month: sameMonth ? num(s["month"]) ?? 0 : 0, year: sameYear ? num(s["year"]) ?? 0 : 0,
                        lifetime: num(s["lifetime"]) ?? 0, since: String((s["installed"] as? String ?? "install").prefix(4)),
                        curve: snap.curve, expected: snap.expectedKwh, lat: snap.lat ?? 43.64, lon: snap.lon ?? -79.43,
                        weather: snap.weather, tomorrow: tomorrow, status: status)

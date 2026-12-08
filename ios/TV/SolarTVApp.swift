@@ -12,7 +12,10 @@ struct SolarTVApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if hasKey { TVRoot(model: model, start: TVPreview.startTab, ambientNow: TVPreview.args.contains("-ambient")) { hasKey = false } }
+                if hasKey {
+                    TVRoot(model: model, start: TVPreview.startTab, ambientNow: TVPreview.args.contains("-ambient")) { hasKey = false }
+                        .task { await PreviewData.load(into: model) }
+                }
                 else { TVPassphrase { hasKey = true } }
             }
             .preferredColorScheme(.dark)

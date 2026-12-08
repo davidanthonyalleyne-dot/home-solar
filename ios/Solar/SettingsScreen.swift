@@ -74,7 +74,7 @@ struct SettingsScreen: View {
                         }
                     }
                 }
-                if y["heating"] != nil { NavigationLink(value: "heating") { SetRow(icon: "house", title: "Heating and cooling") { Text("Heat pump") } } }
+                if y["heating"] is [String: Any] { NavigationLink(value: "heating") { SetRow(icon: "house", title: "Heating and cooling") { Text("Heat pump") } } }
             }
             Section {
                 Toggle(isOn: $landscape) { SetRow(icon: "rectangle.landscape.rotate", title: "Landscape layout") { EmptyView() } }
@@ -90,7 +90,7 @@ struct SettingsScreen: View {
             } header: { Text("Display") } footer: { Text("On an iPhone turned sideways, Now and Month split into two columns. The Live Activity shows the live number on the Lock Screen and in the Dynamic Island while the sun is up; it starts when you open Solar after sunrise and ends at sunset. Sounds are soft piano notes for moments like fresh numbers, Sunny's answers and a problem with the system; they stay quiet when your iPhone is on silent.") }
             Section("App") {
                 NavigationLink(value: "alerts") { SetRow(icon: "bell", title: "Alerts") { Text(Alerts.shared.on ? "On" : "Off") } }
-                NavigationLink(value: "ask") { SetRow(icon: "bubble.left", title: "Sunny") { Text(SunnyEngine.appleStatus.ok && (SunnyEngine.chosen == .apple || (j["askKey"] as? String) == nil) ? "Apple Intelligence" : j["askKey"] != nil ? "Claude" : "Not set up") } }
+                NavigationLink(value: "ask") { SetRow(icon: "bubble.left", title: "Sunny") { Text(SunnyEngine.appleStatus.ok && (SunnyEngine.chosen == .apple || (j["askKey"] as? String) == nil) ? "Apple Intelligence" : (j["askKey"] as? String)?.isEmpty == false ? "Claude" : "Not set up") } }
                 NavigationLink(value: "security") { SetRow(icon: "lock", title: "Security") { Text("Sign in with Apple") } }
                 NavigationLink(value: "export") { SetRow(icon: "tablecells", title: "Export data") { Text("Excel") } }
             }
@@ -377,12 +377,12 @@ struct SettingsPage: View {
             Section("Heat pump") {
                 row("Make", "Bosch")
                 if let s = h["size"] as? String { row("Size", s) }
-                if h["thermostat"] != nil { row("Thermostat", "ecobee") }
+                if let th = h["thermostat"], !(th is NSNull) { row("Thermostat", "ecobee") }
                 if let r = ah["refrigerant"] as? String { row("Refrigerant", r) }
             }
             Section {
                 row("Make", "Bosch")
-                row("Model", ou["model"] != nil ? short(ou["model"]) : "Not added yet")
+                row("Model", ou["model"] as? String != nil ? short(ou["model"]) : "Not added yet")
                 if let p = ou["part"] as? String { row("Part number", p) }
                 if let s = pv["outdoorUnitSerial"] as? String { row("Serial", s) }
                 if let c = ou["compressor"] as? String { row("Compressor", c.replacingOccurrences(of: " rotary, ", with: ", ").replacingOccurrences(of: " to ", with: "–").replacingOccurrences(of: " capacity", with: "")) }
@@ -391,7 +391,7 @@ struct SettingsPage: View {
             } header: { Text("Outdoor unit") } footer: { if let c = ou["heatingCapacity"] as? String { Text(c) } }
             Section("Air handler") {
                 row("Make", "Bosch")
-                if ah["model"] != nil { row("Model", short(ah["model"])) }
+                if ah["model"] as? String != nil { row("Model", short(ah["model"])) }
                 if let p = ah["part"] as? String { row("Part number", p) }
                 if let s = pv["airHandlerSerial"] as? String { row("Serial", s) }
                 if let p = ah["power"] as? String { row("Blower", p.replacingOccurrences(of: "^.*?,\\s*", with: "", options: .regularExpression).replacingOccurrences(of: " blower", with: "")) }

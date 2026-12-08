@@ -5,7 +5,12 @@ import SwiftUI
 
 struct SidebarRoot: View {
     let onLock: () -> Void
-    @StateObject private var now = NowModel()
+    @StateObject private var now: NowModel
+    /// The preview hands in its own model, so the simulator shows the real iPad layout on sample data
+    init(model: NowModel? = nil, onLock: @escaping () -> Void) {
+        self.onLock = onLock
+        _now = StateObject(wrappedValue: model ?? NowModel())
+    }
     @State private var tab: SolarTab? = .now
     @State private var columns: NavigationSplitViewVisibility = .all
 

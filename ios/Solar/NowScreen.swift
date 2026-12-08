@@ -439,7 +439,12 @@ struct PreviewNow: View {
         return j
     }
     @State private var tab = PreviewNow.startTab
+    @Environment(\.horizontalSizeClass) private var size
     var body: some View {
+        // on an iPad the real app is a sidebar, so the preview is too
+        if size == .regular { SidebarRoot(model: model, onLock: {}).task { await PreviewData.load(into: model) } } else { phone }
+    }
+    var phone: some View {
         TabView(selection: $tab) {
             TabPage(tab: .now) { NowScreen(model: model) { _ in } }.equatable().tabItem { Label("Now", systemImage: "sun.max") }.tag(SolarTab.now)
             TabPage(tab: .month) { MonthScreen(model: model) }.equatable().tabItem { Label("Month", systemImage: "calendar") }.tag(SolarTab.month)
@@ -449,6 +454,7 @@ struct PreviewNow: View {
         }
         .tint(.primary)
         .statusDot(model) { model.settingsPath = ["solaredge"]; tab = .settings }
+        .task { await PreviewData.load(into: model) }
         .task {
             // -cycle: switch tabs quickly for a while, the way a thumb does, so CI can catch a crash
             guard ProcessInfo.processInfo.arguments.contains("-cycle") else { return }
