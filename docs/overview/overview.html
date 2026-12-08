@@ -15,7 +15,7 @@
   html, body { margin: 0; background: #FFFFFF; color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .page { width: 8.5in; height: 11in; padding: 0.6in 0.65in 0.5in; display: flex; flex-direction: column; gap: 22px;
+  .page { width: 8.5in; height: 11in; padding: 0.42in 0.65in 0.36in; display: flex; flex-direction: column; gap: 14px;
     page-break-after: always; break-after: page; position: relative; overflow: hidden; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   @media screen { body { background: #F2F2F4; padding: 24px 0; } .page { margin: 0 auto 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06); }
@@ -76,7 +76,7 @@
 
   <p class="intro">Solar joins two sources that never talk to each other: the <b>SolarEdge inverter</b> on the house (17 panels, 7.7 kW) and <b>Toronto Hydro's</b> meter readings and bills. It works out Ontario's net metering rules the way the bills do, so the savings are real dollars, checked against every bill on file. It has five tabs: Now, Month, History, <b>Ask</b>, where Sunny, Solar's assistant, answers questions about your energy, typed or spoken, and Settings. It runs from the Home Screen of an iPhone or iPad, and as the Solar app from TestFlight.</p>
 
-  <div class="shots" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+  <div class="shots" style="grid-template-columns: repeat(3, minmax(0, 1fr)); width: 88%; margin: 0 auto">
     <figure>
       <img src="shots/now.png" alt="The Now screen">
       <figcaption><b>Now</b>What the panels are making, today so far against the expected curve, sunrise and sunset, weather and the totals since 2023. A dot in the top-right corner of every tab shows the system's health and opens its status; a bell shows whether alerts are on.</figcaption>
@@ -102,18 +102,20 @@
     </div>
   </div>
 
-  <footer><span>Solar · what the app does · Screenshots show sample data, not real figures</span><span class="ver"><span>Document 2.27 · App 1.116</span><span>Page 1 of 3</span></span></footer>
+  <footer><span>Solar · what the app does · Screenshots show sample data, not real figures</span><span class="ver"><span>Document 2.28 · App 1.117</span><span>Page 1 of 3</span></span></footer>
 </div>
 
 <div class="page">
-  <div class="cols" style="grid-template-columns: 1fr 2.75fr; column-gap: 22px; align-items: start">
+  <div class="cols" style="grid-template-columns: 1fr 2.6fr 1.25fr; column-gap: 20px; align-items: start">
     <figure>
       <img src="shots/ask.png" alt="The Ask tab">
-      <figcaption><b>Ask Sunny</b>Sunny is Solar's assistant. Type or say a question; on an iPhone with Apple Intelligence it answers on the phone itself, otherwise Claude answers with small charts you can drag across to read each day. It knows the weather outside and, through Apple Home, the thermostat inside, and each answer ends with where its figures came from.</figcaption>
     </figure>
     <figure>
       <img src="shots/ipad.png" alt="Solar on an iPad in landscape" style="border-radius: 14px">
       <figcaption><b>iPad</b>Turned sideways, the tabs become a sidebar with the system's status at its foot. Now spreads into two columns: the day on the left, and on the right the coming week's expected solar and this month day by day. Other pages widen, and details open as a card in the middle of the screen. An iPhone turned sideways splits Now and Month into two columns too; a switch in Settings turns that off.</figcaption>
+    </figure>
+    <figure>
+      <figcaption><b>Ask Sunny</b>Sunny is Solar's assistant. Type or say a question; on an iPhone with Apple Intelligence it answers on the phone itself, otherwise Claude answers with small charts you can drag across to read each day. It knows the weather outside and, through Apple Home, the thermostat inside, and each answer ends with where its figures came from.</figcaption>
     </figure>
   </div>
 
@@ -128,13 +130,13 @@
     <section><h2>Private by design</h2><p>Everything is encrypted with a passphrase before it's published. The Home Screen version unlocks with Face ID or Touch ID, the app with Sign in with Apple.</p></section>
     <section><h2>How it runs</h2><p>A scheduled GitHub job fetches SolarEdge and the weather about every hour, reads new files, rebuilds the site and sends alerts. No server to maintain.</p></section>
     <section><h2>Good to know</h2><p>Meter and thermostat data come from exported files, so costs and heating trail by however long it's been since the last one.</p></section>
-    <section><h2>iPhone, iPad and Apple TV</h2><p>Native apps from TestFlight, with alerts, widgets, Siri, a Live Activity, Control Center and an Excel export.</p></section>
+    <section><h2>iPhone, iPad and Apple TV</h2><p>Native apps from TestFlight, with alerts, widgets, Siri, a Live Activity, Control Center, an Excel export and soft piano sounds you can switch off. When left alone, the Apple TV shows the sun on its arc by day and the moon in its phase at night.</p></section>
   </div>
 
-  <footer><span class="num">Updated November 28, 2026</span><span class="ver"><span>Document 2.27 · App 1.116</span><span>Page 2 of 3</span></span></footer>
+  <footer><span class="num">Updated December 7, 2026</span><span class="ver"><span>Document 2.28 · App 1.117</span><span>Page 2 of 3</span></span></footer>
 </div>
 
-<div class="page tech" style="gap: 12px">
+<div class="page tech" style="gap: 9px">
   <header style="gap: 12px">
     <div><p class="label" style="margin: 0">Solar</p><h1>Technical setup</h1></div>
   </header>
@@ -143,9 +145,9 @@
     <p class="label">Sources and libraries</p>
     <table>
       <tr><th>Piece</th><th>Version</th><th>What it does</th><th>Loaded from</th><th>Licence</th></tr>
-      <tr><td>App code</td><td>App 1.116</td><td>The five tabs, charts, net metering maths, encryption and Sunny (<code>app.js</code>, <code>lock.js</code>, <code>style.css</code>, <code>sw.js</code>). No framework; SVG charts and icons, system font</td><td>GitHub Pages, this repo's <code>web/</code></td><td>Written for the app</td></tr>
-      <tr><td>iPhone and iPad app</td><td>1.11.4</td><td>SwiftUI, Sign in with Apple, keychain passphrase; widgets, alerts, Live Activity, Siri, Excel export, Sunny on Apple Intelligence (<code>ios/Solar</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
-      <tr><td>Apple TV app</td><td>1.8</td><td>Shared model code with tvOS screens and Top Shelf (<code>ios/TV</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
+      <tr><td>App code</td><td>App 1.117</td><td>The five tabs, charts, net metering maths, encryption and Sunny (<code>app.js</code>, <code>lock.js</code>, <code>style.css</code>, <code>sw.js</code>). No framework; SVG charts and icons, system font</td><td>GitHub Pages, this repo's <code>web/</code></td><td>Written for the app</td></tr>
+      <tr><td>iPhone and iPad app</td><td>1.12</td><td>SwiftUI, Sign in with Apple, keychain passphrase; widgets, alerts, Live Activity, Siri, Excel export, Sunny on Apple Intelligence (<code>ios/Solar</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
+      <tr><td>Apple TV app</td><td>1.12</td><td>Shared model code with tvOS screens, a day and night ambient screen and Top Shelf (<code>ios/TV</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
       <tr><td>Build job</td><td>Python 3</td><td>Fetches data, reads bills and meter files, models costs, encrypts, sends alerts (<code>scripts/build.py</code>, <code>money.py</code>, <code>parse_bill.py</code>)</td><td>GitHub Actions</td><td>Written for the app</td></tr>
       <tr><td>Transformers.js</td><td>3.5.1</td><td>Runs the speech model in the browser, with ONNX Runtime Web inside</td><td>cdn.jsdelivr.net</td><td>Apache-2.0</td></tr>
       <tr><td>Whisper tiny.en</td><td>Xenova, 8-bit</td><td>Turns a spoken question into text in the browser (about 40 MB)</td><td>huggingface.co</td><td>MIT</td></tr>
@@ -177,7 +179,7 @@
     <p>This document: <code>docs/overview/</code>; sample data from <code>fake_data.py</code>, shots from <code>shoot.js</code>, PDF from <code>pdf.js</code>.</p>
   </section>
 
-  <footer><span>Solar · technical setup</span><span class="ver"><span>Document 2.27 · App 1.116</span><span>Page 3 of 3</span></span></footer>
+  <footer><span>Solar · technical setup</span><span class="ver"><span>Document 2.28 · App 1.117</span><span>Page 3 of 3</span></span></footer>
 </div>
 
 </body>
