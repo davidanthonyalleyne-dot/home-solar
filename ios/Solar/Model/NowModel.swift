@@ -131,7 +131,7 @@ final class NowModel: ObservableObject {
 
         return NowData(day: day, nowKw: snap.nowKw, todayKwh: snap.todayKwh, fresh: fresh, offline: offline, updated: updated,
                        peakKw: num(s["peakKw"]), acKw: num(sys?["acKw"]), month: sameMonth ? num(s["month"]) ?? 0 : 0, year: sameYear ? num(s["year"]) ?? 0 : 0,
-                       lifetime: num(s["lifetime"]) ?? 0, since: String((s["installed"] as? String ?? "install").prefix(4)),
+                       lifetime: num(s["lifetime"]) ?? 0, since: (s["installed"] as? String).map { String($0.prefix(4)) } ?? "install",
                        curve: snap.curve, expected: snap.expectedKwh, lat: snap.lat ?? 43.64, lon: snap.lon ?? -79.43,
                        weather: snap.weather, tomorrow: tomorrow, status: status)
     }

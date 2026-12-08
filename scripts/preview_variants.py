@@ -43,6 +43,22 @@ def rolled(base, now):
             months[m.isoformat()[:7]]["gridSource"] = "estimate"
         m = (m + datetime.timedelta(days=32)).replace(day=1)
     months[ym] = copy.deepcopy(shape)
+    # a year and a bit of thermostat days worked out from the weather, so the Climate views have something to draw
+    th = v.get("thermostat")
+    if th:
+        d = today - datetime.timedelta(days=430)
+        while d < today:
+            k = d.isoformat()
+            w = v["weather"]["daily"].get(k)
+            if w and k not in th["daily"]:
+                out = (w[0] + w[1]) / 2
+                heat = round(min(24, max(0, (16 - out) * 0.9)), 2)
+                aux = round(max(0, (-6 - out) * 0.5), 2)
+                cool = round(min(14, max(0, (out - 21) * 1.5)), 2)
+                th["daily"][k] = [heat, aux, cool, round(heat + cool + 1, 2), 20.5, 20.8, round(out, 1), 42]
+            d += datetime.timedelta(days=1)
+        th["daily"] = dict(sorted(th["daily"].items()))
+        th["from"], th["to"] = min(th["daily"]), max(th["daily"])
     tm = (today + datetime.timedelta(days=1)).isoformat()
     if isinstance(v["weather"].get("tomorrow"), list) and v["weather"]["tomorrow"]:
         v["weather"]["tomorrow"][0] = tm

@@ -14,9 +14,9 @@ enum SolarStatus {
             var parts: [String] = []
             if let c = x["component"] as? String { parts.append(c) }
             if let i = n(x["impact"]) { parts.append("impact \(iInt(i)) of 9") }
-            if let f = x["first"] { parts.append("since \(when(f))") }
+            if let f = x["first"] as? String, !when(f).isEmpty { parts.append("since \(when(f))") }   // null when SolarEdge doesn't say
             items.append(StatusItem(level: "bad", title: x["type"] as? String ?? "SolarEdge alert",
-                                    note: parts.joined(separator: " · ") + ". SolarEdge also opened an issue in your GitHub repo, which emails you."))
+                                    note: (parts.isEmpty ? "" : parts.joined(separator: " · ") + ". ") + "SolarEdge also opened an issue in your GitHub repo, which emails you."))
         }
         let metrics = (s["inverter"] as? [String: Any])?["metrics"] as? [String: [String: Any]] ?? [:]
         let modeName = metrics.keys.first { $0.range(of: "mode|status|state", options: [.regularExpression, .caseInsensitive]) != nil }
@@ -49,10 +49,10 @@ enum SolarStatus {
         let hasUrl = json["connectUrl"] as? String != nil
         if needsConnect {
             connect = hasUrl
-            items.append(StatusItem(level: "warn", title: "SolarEdge needs you to sign in again", note: "The app can't get new numbers until you do. Showing the last ones, from \(when(s["updated"]))."))
+            items.append(StatusItem(level: "warn", title: "SolarEdge needs you to sign in again", note: "The app can't get new numbers until you do." + (updated == nil ? "" : " Showing the last ones, from \(when(s["updated"]))."))))
         } else if let t = trouble {
             connect = hasUrl
-            items.append(StatusItem(level: "warn", title: "No live data from SolarEdge", note: "SolarEdge has refused to renew the app's access since \(when(t)), so the numbers are from \(when(s["updated"])). Your panels are fine. Signing in again usually fixes it."))
+            items.append(StatusItem(level: "warn", title: "No live data from SolarEdge", note: "SolarEdge has refused to renew the app's access since \(when(t)), so the numbers are \(updated == nil ? "not arriving" : "from " + when(s["updated"])). Your panels are fine. Signing in again usually fixes it."))
         }
         if items.isEmpty {
             items.append(s["alertsChecked"] as? String != nil ? StatusItem(level: "ok", title: "System normal", note: "")
@@ -85,7 +85,7 @@ extension SolarStatus {
 
         let alert = st.items.first { $0.level == "bad" && $0.title != "No production today" }
         let inverter = alert.map { ChainLink(name: "Inverter", symbol: "bolt", state: $0.title == "Inverter fault" ? "Fault" : "Alert", level: "bad") }
-            ?? (s["alertsChecked"] == nil ? ChainLink(name: "Inverter", symbol: "bolt", state: "Not checked", level: "unknown")
+            ?? (s["alertsChecked"] as? String == nil ? ChainLink(name: "Inverter", symbol: "bolt", state: "Not checked", level: "unknown")
                 : ChainLink(name: "Inverter", symbol: "bolt", state: "No faults", level: "ok"))
 
         let edge = needsConnect ? ChainLink(name: "SolarEdge", symbol: "cloud", state: "Sign in again", level: "warn")
@@ -107,7 +107,11 @@ extension SolarStatus {
 
         let issue = st.items.first { $0.level == "bad" } ?? st.items.first { $0.level == "warn" }
         let line: String
-        if let issue { line = issue.note.isEmpty ? issue.title : issue.note }
+        if let issue {
+            // a SolarEdge alert's name is the news, so it leads; the other notes already say what's wrong
+            let named = issue.level == "bad" && issue.title != "No production today" && issue.title != "Inverter fault"
+            line = issue.note.isEmpty ? issue.title : named ? "\(issue.title). \(issue.note)" : issue.note
+        }
         else if !daylight { line = now < sun.rise ? "Night: no new numbers until sunrise at \(Fmt.clock(sun.rise)). That's normal." : "Evening: today's numbers are in. New ones start at sunrise tomorrow. That's normal." }
         else { line = "Everything is working." }
         return ([panels, inverter, edge, app], line, st.level)
@@ -147,6 +151,7 @@ struct ChainView: View {
                     Text(l.name).font(.system(size: big ? 26 : 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(l.state).font(.system(size: big ? 22 : 12)).foregroundStyle(color(l.level == "rest" ? "text" : l.level))
                         .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)   // "Updated / Nov 30" was cut to "Updated…" when the row was squeezed
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)

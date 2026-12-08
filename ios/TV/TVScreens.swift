@@ -43,6 +43,13 @@ struct TVNow: View {
                 .padding(.top, 34)
             }
             .padding(.horizontal, pad).padding(.top, 20)
+        } else if model.failed {
+            // without this the Apple TV showed a spinner for ever when it couldn't get the numbers
+            VStack(spacing: 18) {
+                Text("Can't reach your solar data").font(.system(size: 46, weight: .semibold))
+                Text("Check that this Apple TV is online. Solar tries again every 30 seconds.").font(.system(size: 29)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().scaleEffect(2)
         }
@@ -157,7 +164,7 @@ struct TVMonth: View {
                     if let w = without, w > 0 {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Without solar").font(.system(size: 27, weight: .medium)).foregroundStyle(.secondary)
-                            Text(MonthMath.dollars(w)).font(.system(size: 76, weight: .semibold)).foregroundStyle(.secondary).monospacedDigit()
+                            Text(MonthMath.dollars(w)).font(.system(size: 76, weight: .semibold)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
                         }
                     }
                     Spacer(minLength: 0)
@@ -168,6 +175,10 @@ struct TVMonth: View {
             }
             .padding(.horizontal, pad).padding(.top, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if model.db != nil || model.failed {
+            // a new setup has no months yet; this used to be a spinner that never stopped
+            Text(model.failed ? "Can't reach your solar data" : "No months to show yet").font(.system(size: 40, weight: .medium)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().scaleEffect(2)
         }
@@ -205,6 +216,7 @@ struct TVBig: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.system(size: 27, weight: .medium)).foregroundStyle(.secondary)
             Text(value).font(.system(size: 76, weight: .semibold)).foregroundStyle(color).monospacedDigit()
+                .lineLimit(1).fixedSize()   // "$2,837" used to break onto two lines
         }
     }
 }
@@ -278,6 +290,9 @@ struct TVHistory: View {
             }
             .padding(.horizontal, pad).padding(.top, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if model.failed {
+            Text("Can't reach your solar data").font(.system(size: 40, weight: .medium)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().scaleEffect(2)
         }
@@ -526,8 +541,9 @@ struct TVSettings: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Settings").font(.system(size: 64, weight: .bold))
                 if let j = model.json, let st = SolarStatus.items(j), let c = SolarStatus.chain(j) {
-                    ChainView(links: c.links, big: true).frame(maxWidth: 900).padding(.top, 10)
+                    ChainView(links: c.links, big: true).frame(maxWidth: 900).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
                     Text(c.line).font(.system(size: 28)).foregroundStyle(c.level == "bad" ? Palette.bad : .secondary).frame(maxWidth: 900, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(Array(st.items.filter { $0.level == "bad" || $0.level == "warn" }.dropFirst().prefix(3).enumerated()), id: \.offset) { _, it in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(it.title).font(.system(size: 28, weight: .semibold))

@@ -126,6 +126,7 @@ enum MonthMath {
     static func fmt(_ v: Double?, _ dp: Int = 0) -> String {
         guard let v, !v.isNaN else { return "–" }
         let f = NumberFormatter(); f.numberStyle = .decimal; f.minimumFractionDigits = dp; f.maximumFractionDigits = dp
+        f.roundingMode = .halfUp   // 2.5 is 3, as in the web app; the default rounds halves to the even number
         return f.string(from: NSNumber(value: v)) ?? "\(v)"
     }
     static func kwh(_ v: Double) -> String { abs(v) >= 100 ? fmt(v) : fmt(v, 1) }

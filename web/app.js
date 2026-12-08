@@ -353,7 +353,7 @@
     if (!s) return null;
     const items = [], when = (iso) => iso ? esc(timeOf(iso)) : "";
     for (const x of (s.alerts || [])) items.push({ level: "bad", title: x.type || "SolarEdge alert",
-      note: [x.component, x.impact != null && `impact ${x.impact} of 9`, x.first && `since ${timeOf(x.first)}`].filter(Boolean).map(esc).join(" · ") + ". SolarEdge also opened an issue in your GitHub repo, which emails you." });
+      note: [x.component, x.impact != null && `impact ${x.impact} of 9`, x.first && `since ${timeOf(x.first)}`].filter(Boolean).map(esc).join(" · ").replace(/(.)$/, "$1. ") + "SolarEdge also opened an issue in your GitHub repo, which emails you." });
     const m = (s.inverter && s.inverter.metrics) || {}, modeName = Object.keys(m).find((k) => /mode|status|state/i.test(k));
     const mode = modeName ? String(m[modeName].latest || "").toUpperCase() : "";
     const d = torontoToday(), sun = sunTimes(d), now = new Date(), wd = weatherDay(d);
@@ -370,8 +370,8 @@
     const snowy = wd && ((wd[5] || 0) > 0 || [71, 73, 75, 77, 85, 86].includes(wd[2]));
     if (fresh && daylight && now - sun.rise > 3 * 3600000 && (s.today || 0) < 0.05 && !snowy) items.push({ level: "bad", title: "No production today", note: `Nothing since sunrise at ${clock(sun.rise)}. Check the inverter's light and the SolarEdge app.` });
     let connect = false;
-    if (s.needsConnect) { connect = !!state.data.connectUrl; items.push({ level: "warn", title: "SolarEdge needs you to sign in again", note: `The app can't get new numbers until you do. Showing the last ones, from ${when(s.updated)}.` }); }
-    else if (s.authTroubleSince) { connect = !!state.data.connectUrl; items.push({ level: "warn", title: "No live data from SolarEdge", note: `SolarEdge has refused to renew the app's access since ${when(s.authTroubleSince)}, so the numbers are from ${when(s.updated)}. Your panels are fine. Signing in again usually fixes it.` }); }
+    if (s.needsConnect) { connect = !!state.data.connectUrl; items.push({ level: "warn", title: "SolarEdge needs you to sign in again", note: `The app can't get new numbers until you do.${s.updated ? ` Showing the last ones, from ${when(s.updated)}.` : ""}` }); }
+    else if (s.authTroubleSince) { connect = !!state.data.connectUrl; items.push({ level: "warn", title: "No live data from SolarEdge", note: `SolarEdge has refused to renew the app's access since ${when(s.authTroubleSince)}, so the numbers are ${s.updated ? "from " + when(s.updated) : "not arriving"}. Your panels are fine. Signing in again usually fixes it.` }); }
     if (!items.length) items.push(s.alertsChecked ? { level: "ok", title: "System normal", note: `SolarEdge reported no problems when it was checked at ${esc(timeOnly(s.alertsChecked))}.` } : { level: "unknown", title: "Alerts not checked yet", note: "" });
     const level = items.some((x) => x.level === "bad") ? "bad" : items.some((x) => x.level === "warn") ? "warn" : items[0].level;
     return { level, items, connect, label: items.map((x) => x.title).join(", ") };
@@ -460,7 +460,7 @@
     const todayBig = offline && !fresh ? "–" : smallDay ? fmt(todayKwh * 1000) : fmt(todayKwh, 1);
     const todayNote = offline ? (fresh ? `as of ${esc(timeOnly(s.updated))}` : "waiting for SolarEdge") : exp ? `${fmt(exp)} kWh expected` : "";
 
-    const t = state.data.weather && state.data.weather.tomorrow;
+    const t0 = state.data.weather && state.data.weather.tomorrow, t = Array.isArray(t0) && t0.length >= 4 && t0[1] != null && t0[2] != null ? t0 : null;
     const wrows = [];
     if (t) wrows.push([`<span class="wxrow">${wxIcon(t[3], 1)}Tomorrow, ${esc(wx(t[3]).toLowerCase())}</span>`, `H ${deg(t[1])} <span class="sub">L ${deg(t[2])}</span>`]);
 

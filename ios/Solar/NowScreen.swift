@@ -224,7 +224,7 @@ struct NowContent: View {
         let f = DateFormatter(); f.timeZone = SolarConfig.tz; f.dateFormat = "h:mm a"; f.amSymbol = "am"; f.pmSymbol = "pm"; return f.string(from: t)
     }
     private func grouped(_ v: Double) -> String {
-        let f = NumberFormatter(); f.numberStyle = .decimal; f.maximumFractionDigits = 0; return f.string(from: NSNumber(value: v)) ?? "\(iInt(v))"
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.maximumFractionDigits = 0; f.roundingMode = .halfUp; return f.string(from: NSNumber(value: v)) ?? "\(iInt(v))"
     }
     private func ago(_ t: Date) -> String {
         let m = Int(Date().timeIntervalSince(t) / 60)

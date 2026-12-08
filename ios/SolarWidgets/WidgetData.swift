@@ -270,11 +270,17 @@ struct Snapshot: Codable {
             current = Weather(temp: num(c["temp"]), code: (c["code"] as? NSNumber)?.intValue, isDay: (c["isDay"] as? NSNumber)?.intValue)
         }
 
-        let curve: [[Double]] = fresh ? (s["todayCurve"] as? [[Any]] ?? []).compactMap { p in
+        var curve: [[Double]] = fresh ? (s["todayCurve"] as? [[Any]] ?? []).compactMap { p in
             guard p.count >= 2, let t = p[0] as? String else { return nil }
             let hm = t.split(separator: ":").compactMap { Double($0) }
             return hm.count == 2 ? [hm[0] + hm[1] / 60, num(p[1]) ?? 0] : nil
         } : []
+        // SolarEdge reports the unfinished quarter hour as 0. Dropped here, once, so the Apple TV and the
+        // widgets don't draw a cliff at the end of the line (Now and the web app already dropped it).
+        if curve.count > 1, curve[curve.count - 1][1] == 0, curve[curve.count - 2][1] > 0.3 { curve.removeLast() }
+        if Date() < SK.sun(day, lat: lat, lon: lon).set {
+            while curve.count > 1, curve[curve.count - 1][1] == 0, curve.contains(where: { $0[1] > 0 }) { curve.removeLast() }
+        }
 
         let months = (data["money"] as? [String: Any])?["months"] as? [String: [String: Any]] ?? [:]
         let full = months.keys.filter { $0 < ym && (num(months[$0]?["without"]) ?? 0) > 0 }.max()
