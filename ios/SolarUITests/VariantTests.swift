@@ -68,6 +68,7 @@ final class VariantTests: XCTestCase {
     }
 
     func testEveryScreenWithAwkwardData() throws {
+        continueAfterFailure = true
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
         var files = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
         if let only = env["SOLAR_ONLY"]?.split(separator: ",").map(String.init) { files = files.filter { only.contains(String($0.dropLast(5))) } }

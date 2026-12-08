@@ -115,6 +115,7 @@ jobs:
       - name: Walk every screen with each case
         run: |
           DEV=$(xcrun simctl list devices available | awk '/^-- iOS 2[6-9]/{f=1;next} /^--/{f=0} f' | grep -E "iPhone 1[6-9] Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$DEV" || true; xcrun simctl bootstatus "$DEV" -b
           ONLY=$(ls /tmp/solar-variants/*.json | xargs -n1 basename | sed 's/.json//' | awk -v s=${{ matrix.shard }} 'NR%4==s' | paste -sd, -)
           echo "cases: $ONLY"
           set +e
@@ -178,6 +179,7 @@ jobs:
           list | grep -E "$PRO|$SMALL|$PAD"
           run() {  # tag, device, text size, cases
             [ -n "$2" ] || { echo "no device for $1"; return; }
+            xcrun simctl boot "$2" 2>/dev/null || true; xcrun simctl bootstatus "$2" -b
             set +e
             TEST_RUNNER_SOLAR_VARIANTS=/tmp/solar-variants TEST_RUNNER_SOLAR_ONLY="$4" TEST_RUNNER_SOLAR_TAG="$1" TEST_RUNNER_SOLAR_SIZE="$3" \
             xcodebuild test -project Solar.xcodeproj -scheme Solar -configuration Debug -destination "id=$2" -only-testing:SolarUITests/VariantTests \

@@ -312,6 +312,30 @@ def test_lifetime():
     check(close(build.lifetime_of(s, dt.date(2026, 6, 1)), 1000 - 2 + 40, 0.01), "lifetime same day")
 
 
+def test_bad_files():
+    """A spreadsheet with nonsense in it must not stop the update or put a NaN in the data."""
+    head = "Date,kWh Delivered,kWh Received\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "data/hydro").mkdir(parents=True)
+        (root / "data/hydro/a.csv").write_text(head + "2026-01-01,NaN,1\n2026-01-02,5,inf\n2026-01-03,1e999,1\n2026-01-04,4,2\n")
+        (root / "data/hydro/b.csv").write_text(head + "0001-01-01 00:30,2,2\n9999-12-31 23:59,1,1\n2026-13-45,1,1\n")
+        (root / "data/hydro/c.csv").write_text("Trend Interval,99999999999 hours\n" + head + "2026-01-05 01:00,1,1\n")
+        (root / "data/hydro/d.xlsx").write_text("not a spreadsheet at all")
+        old, build.ROOT = build.ROOT, root
+        try:
+            h = build.read_hydro()
+        finally:
+            build.ROOT = old
+    check(h.get("2026-01-04") == [4.0, 2.0] and "2026-01-01" not in h and "2026-01-03" not in h, f"bad hydro rows are skipped, good ones kept: {sorted(h)}")
+    check(all(math.isfinite(x) for v in h.values() for x in v), "no NaN or infinity from a hydro file")
+    e = ("Date,Time,Heat Set Temp (C),Current Temp (C),Outdoor Temp (C),Heat Stage 1 (sec),Aux Heat 1 (sec),Fan (sec)\n"
+         "2026-01-01,00:00:00,20,nan,inf,nan,-300,300\n2026-01-01,00:05:00,20,abc,-3,1e308,0,300\n9999-99-99,00:00:00,20,20,-3,300,0,300\n")
+    d = build.ecobee_days(e, {})
+    check(list(d) == ["2026-01-01"] and d["2026-01-01"][0] == 1.0 and d["2026-01-01"][1] == 0.0, f"bad thermostat rows are tamed: {d}")
+    check("NaN" not in json.dumps(build._finite({"a": [float("nan"), 1.5, {"b": float("inf")}]})), "the last check before publishing removes NaN")
+
+
 def test_by_hour():
     qh = [(dt.datetime(2026, 7, 1, 12, 15 * k, tzinfo=TZ), 250.0) for k in range(4)] + [(dt.datetime(2026, 7, 1, 13, 0, tzinfo=TZ), 100.0)]
     h = build._by_hour(qh)

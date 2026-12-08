@@ -39,6 +39,8 @@ def rolled(base, now):
     m = datetime.date.fromisoformat(max(months) + "-01")
     while m.isoformat()[:7] < ym:
         months[m.isoformat()[:7]] = copy.deepcopy(months.get(f"{m.year - 1}-{m.month:02d}", shape))
+        if months[m.isoformat()[:7]].get("gridSource") == "bill":   # there's no bill for a made-up month
+            months[m.isoformat()[:7]]["gridSource"] = "estimate"
         m = (m + datetime.timedelta(days=32)).replace(day=1)
     months[ym] = copy.deepcopy(shape)
     tm = (today + datetime.timedelta(days=1)).isoformat()
@@ -63,6 +65,7 @@ def variants(base, now):
     v = make("noweather"); v.pop("weather", None)
     v = make("weathernull"); v["weather"]["current"] = None; v["weather"]["tomorrow"] = []
     v = make("nokeys"); v.pop("askKey", None); v.pop("uploadToken", None)
+    v = make("nomoney"); v["money"] = None   # what the build publishes when the cost model fails
     v = make("nosystem"); v.pop("system", None)
     v = make("solarnulls")
     for k in ("error", "authTroubleSince", "alertsChecked", "nowKw", "today", "month", "year", "lifetime", "peakKw", "installed", "todayCurve", "inverter", "equipment", "benefits"):

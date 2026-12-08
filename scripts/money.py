@@ -346,6 +346,8 @@ def build_money(hydro, solar_daily, intervals, bills, grid_monthly, today):
         pr, o = prices(f"{ym}-01"), oer(f"{ym}-01")
         est = month_cost(m["imp"], m["exp"], sum(pr[p] * mi[p] for p in pr), sum(pr[p] * me[p] for p in pr), rates(ym), o)[0]
         actual = b["due"] - b.get("previous", 0)
+        if abs(actual) < 1:   # a bill that came to nothing (credits covered it): no percentage to compare, and no dividing by zero
+            continue
         backtest.append({"month": ym, "estimate": round(est, 2), "bill": round(actual, 2), "off": round(est / actual - 1, 3)})
 
     return {

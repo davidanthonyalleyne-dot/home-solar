@@ -19,6 +19,7 @@ import csv
 import datetime as dt
 import glob
 import json
+import math
 import re
 import os
 import shutil
@@ -67,17 +68,33 @@ def _parse_time(v):
     s = str(v or "").strip()
     for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%m/%d/%Y %H:%M", "%m/%d/%Y"):
         try:
-            return dt.datetime.strptime(s, fmt)
+            t = dt.datetime.strptime(s, fmt)
         except ValueError:
-            pass
+            continue
+        # a typo'd year (0001, 9999) would overflow when the time is moved between time zones
+        return t if 2000 <= t.year <= 2100 else None
     return None
 
 
 def _num(v):
+    """A number, or None. "NaN" and "inf" are not numbers here: one of them in a spreadsheet would
+    spread through every total and end up in data.json, which no app can read with a NaN in it."""
     try:
-        return float(v)
+        x = float(v)
     except (TypeError, ValueError):
         return None
+    return x if math.isfinite(x) else None
+
+
+def _finite(o):
+    """The same data with any NaN or infinity turned into null, as a last check before publishing."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    return o
 
 
 def _rows(path):
@@ -90,6 +107,59 @@ def _rows(path):
         for ws in wb.worksheets:
             ws.reset_dimensions()  # Toronto Hydro's export reports a wrong sheet size
             yield from ws.iter_rows(values_only=True)
+
+
+def _hydro_file(path):
+    """One Toronto Hydro export: ({day: (imp, exp)}, {interval start: (imp, exp)}, {interval start: minutes})."""
+    EST = dt.timezone(dt.timedelta(hours=-5))
+    by_day, by_interval, steps = {}, {}, {}
+    f = str(path)
+    imp_cols = exp_cols = None
+    step = None  # minutes per reading; None means one reading per day
+    n = 0
+    for row in _rows(Path(f)):
+        cells = list(row or [])
+        if imp_cols is None:
+            first = str(cells[0] if cells else "").lower()
+            if first.startswith("trend interval") and len(cells) > 1:
+                v = str(cells[1]).lower().split()
+                if len(v) >= 2 and v[0].isdigit() and v[1].startswith("min"):
+                    step = int(v[0])
+                elif len(v) >= 2 and v[0].isdigit() and v[1].startswith("hour"):
+                    step = int(v[0]) * 60
+                if step is not None and not 1 <= step <= 1440:
+                    step = None
+            labels = [str(c or "").lower() for c in cells]
+            if any("delivered" in c for c in labels) and any("received" in c for c in labels):
+                # the export can repeat each column when the meter's channel changes
+                # part way through (e.g. from October 2026), with each row filled in only one of them
+                # some exports also carry kVAh and loss-adjusted copies of each channel
+                # (and older meters alongside the current one); use only the plain kWh ones
+                plain = lambda word: [i for i, c in enumerate(labels) if f"kwh {word}" in c and "with" not in c]
+                imp_cols = plain("delivered") or [i for i, c in enumerate(labels) if "delivered" in c]
+                exp_cols = plain("received") or [i for i, c in enumerate(labels) if "received" in c]
+            continue
+        if not cells:
+            continue
+        t = _parse_time(cells[0])
+        imps = [v for v in (_num(cells[i]) for i in imp_cols if i < len(cells)) if v is not None]
+        exps = [v for v in (_num(cells[i]) for i in exp_cols if i < len(cells)) if v is not None]
+        if t is None or not imps or not exps:
+            continue
+        if step is None and (t.hour or t.minute):
+            step = 60  # times within the day without a header saying so: treat as hourly
+        if step:
+            # kept in UTC: in local time the hour the clocks go back happens twice, and two
+            # Toronto times on that day compare equal, so one of them would overwrite the other
+            start = (t.replace(tzinfo=EST) - dt.timedelta(minutes=step)).astimezone(dt.timezone.utc)
+            by_interval[start] = (sum(imps), sum(exps))
+            steps[start] = step
+        else:
+            by_day[t.date().isoformat()] = (sum(imps), sum(exps))
+        n += 1
+    kind = f"{step}-minute" if step else "daily"
+    log(f"hydro: {Path(f).name}: {n} {kind} readings" if imp_cols is not None else f"hydro: {Path(f).name}: no Delivered/Received columns found, skipped")
+    return by_day, by_interval, steps
 
 
 def read_hydro():
@@ -116,49 +186,14 @@ def read_hydro():
             plain = Path(tmp.name) / f"{i}{Path(f[:-4]).suffix}"
             plain.write_bytes(unseal(json.loads(Path(f).read_text())))
             f = str(plain)
-        imp_cols = exp_cols = None
-        step = None  # minutes per reading; None means one reading per day
-        n = 0
-        for row in _rows(Path(f)):
-            cells = list(row or [])
-            if imp_cols is None:
-                first = str(cells[0] if cells else "").lower()
-                if first.startswith("trend interval") and len(cells) > 1:
-                    v = str(cells[1]).lower().split()
-                    if len(v) >= 2 and v[0].isdigit() and v[1].startswith("min"):
-                        step = int(v[0])
-                    elif len(v) >= 2 and v[0].isdigit() and v[1].startswith("hour"):
-                        step = int(v[0]) * 60
-                labels = [str(c or "").lower() for c in cells]
-                if any("delivered" in c for c in labels) and any("received" in c for c in labels):
-                    # the export can repeat each column when the meter's channel changes
-                    # part way through (e.g. from October 2026), with each row filled in only one of them
-                    # some exports also carry kVAh and loss-adjusted copies of each channel
-                    # (and older meters alongside the current one); use only the plain kWh ones
-                    plain = lambda word: [i for i, c in enumerate(labels) if f"kwh {word}" in c and "with" not in c]
-                    imp_cols = plain("delivered") or [i for i, c in enumerate(labels) if "delivered" in c]
-                    exp_cols = plain("received") or [i for i, c in enumerate(labels) if "received" in c]
-                continue
-            if not cells:
-                continue
-            t = _parse_time(cells[0])
-            imps = [v for v in (_num(cells[i]) for i in imp_cols if i < len(cells)) if v is not None]
-            exps = [v for v in (_num(cells[i]) for i in exp_cols if i < len(cells)) if v is not None]
-            if t is None or not imps or not exps:
-                continue
-            if step is None and (t.hour or t.minute):
-                step = 60  # times within the day without a header saying so: treat as hourly
-            if step:
-                # kept in UTC: in local time the hour the clocks go back happens twice, and two
-                # Toronto times on that day compare equal, so one of them would overwrite the other
-                start = (t.replace(tzinfo=EST) - dt.timedelta(minutes=step)).astimezone(dt.timezone.utc)
-                by_interval[start] = (sum(imps), sum(exps))
-                STEPS[start] = step
-            else:
-                by_day[t.date().isoformat()] = (sum(imps), sum(exps))
-            n += 1
-        kind = f"{step}-minute" if step else "daily"
-        log(f"hydro: {Path(f).name}: {n} {kind} readings" if imp_cols is not None else f"hydro: {Path(f).name}: no Delivered/Received columns found, skipped")
+        # one unreadable spreadsheet must not stop the hourly update: skip it and say so (the type of
+        # error only; the Actions log is public and the message can quote the file)
+        try:
+            day_part, interval_part, steps_part = _hydro_file(Path(f))
+        except Exception as e:
+            log(f"::warning::hydro: {Path(f).name} couldn't be read ({type(e).__name__}), skipped")
+            continue
+        by_day.update(day_part); by_interval.update(interval_part); STEPS.update(steps_part)
     from_intervals = defaultdict(lambda: [0.0, 0.0, 0])
     for t, (imp, exp) in by_interval.items():
         x = from_intervals[t.astimezone(TZ).date().isoformat()]
@@ -919,7 +954,7 @@ def encrypt_data(data, salt=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     salt = salt or os.urandom(16)
     iv = os.urandom(12)
-    ct = AESGCM(_key(_passphrase(), salt)).encrypt(iv, json.dumps(data, separators=(",", ":")).encode(), None)
+    ct = AESGCM(_key(_passphrase(), salt)).encrypt(iv, json.dumps(_finite(data), separators=(",", ":"), allow_nan=False).encode(), None)
     b64 = lambda b: base64.b64encode(b).decode()
     return {"v": 1, "kdf": "PBKDF2-SHA256", "iter": KDF_ITER, "salt": b64(salt), "iv": b64(iv), "ct": b64(ct)}
 
@@ -1006,10 +1041,15 @@ def ecobee_days(text, hourly=None):
     c = {k: col(n) for k, n in (("heat", "Heat Stage 1 (sec)"), ("heat2", "Heat Stage 2 (sec)"), ("aux", "Aux Heat 1 (sec)"), ("aux2", "Aux Heat 2 (sec)"),
                                 ("cool", "Cool Stage 1 (sec)"), ("fan", "Fan (sec)"), ("set", "Heat Set Temp (C)"), ("in", "Current Temp (C)"),
                                 ("out", "Outdoor Temp (C)"), ("hum", "Current Humidity (%RH)"), ("cset", "Cool Set Temp (C)"))}
-    num = lambda r, k: (float(r[c[k]]) if c[k] is not None and c[k] < len(r) and r[c[k]] not in ("", None) else None)
+    num = lambda r, k: _num(r[c[k]]) if c[k] is not None and c[k] < len(r) else None   # text, NaN and inf count as blank
+    secs = lambda r, k: min(max(num(r, k) or 0, 0), 3600)   # run time in one row: never negative, never more than an hour
     acc = {}
     for r in rows[1:]:
-        if len(r) < 3 or not re.match(r"\d{4}-\d{2}-\d{2}$", r[0]):
+        if len(r) < 3 or not re.match(r"20\d{2}-\d{2}-\d{2}$", r[0]):
+            continue
+        try:
+            dt.date.fromisoformat(r[0])
+        except ValueError:   # 2026-02-31 and the like
             continue
         a = acc.setdefault(r[0], {"heat": 0, "aux": 0, "cool": 0, "fan": 0, "set": [], "in": [], "out": [], "hum": []})
         if hourly is not None:
@@ -1022,29 +1062,29 @@ def ecobee_days(text, hourly=None):
                 if hd[hr] is None:
                     hd[hr] = {"heat": 0, "aux": 0, "cool": 0, "set": [], "cset": [], "in": [], "out": [], "runs": 0, "on": False}
                 h = hd[hr]
-                hs = (num(r, "heat") or 0) + (num(r, "heat2") or 0)
+                hs = secs(r, "heat") + secs(r, "heat2")
                 h["heat"] += hs
-                h["aux"] += (num(r, "aux") or 0) + (num(r, "aux2") or 0)
-                h["cool"] += num(r, "cool") or 0
+                h["aux"] += secs(r, "aux") + secs(r, "aux2")
+                h["cool"] += secs(r, "cool")
                 for k in ("set", "in", "out"):
                     v = num(r, k)
-                    if v is not None and v > -100:
+                    if v is not None and -100 < v <= 100:
                         h[k].append(v)
                 v = num(r, "cset")
-                if v is not None and v > -100:
+                if v is not None and -100 < v <= 100:
                     h["cset"].append(v)
                 # count heat pump starts, for cycle length
                 prev_on = hourly.get("_on", False)
                 if hs > 0 and not prev_on:
                     h["runs"] += 1
                 hourly["_on"] = hs > 0
-        a["heat"] += (num(r, "heat") or 0) + (num(r, "heat2") or 0)
-        a["aux"] += (num(r, "aux") or 0) + (num(r, "aux2") or 0)
-        a["cool"] += num(r, "cool") or 0
-        a["fan"] += num(r, "fan") or 0
+        a["heat"] += secs(r, "heat") + secs(r, "heat2")
+        a["aux"] += secs(r, "aux") + secs(r, "aux2")
+        a["cool"] += secs(r, "cool")
+        a["fan"] += secs(r, "fan")
         for k in ("set", "in", "out", "hum"):
             v = num(r, k)
-            if v is not None and v > -100:
+            if v is not None and -100 < v <= 100:
                 a[k].append(v)
     avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None
     # [heat pump h, backup heat h, cooling h, fan h, heat set °C, indoor °C, outdoor °C, humidity %]
@@ -1063,7 +1103,7 @@ def read_thermostat():
             h.pop("_on", None)
             hourly.update(h)
         except Exception as e:
-            log(f"::warning::{f.name} couldn't be read: {e}")
+            log(f"::warning::{f.name} couldn't be read ({type(e).__name__})")
     if not daily:
         return None
     ks = sorted(daily)
@@ -1489,7 +1529,12 @@ def process_inbox():
             ext = ".csv" if ext == "csv" else ".xlsx"
             with tempfile.NamedTemporaryFile(suffix=ext) as t:
                 t.write(raw); t.flush()
-                rows = sum(1 for _ in _rows(Path(t.name)))
+                by_day, by_interval, _ = _hydro_file(Path(t.name))
+                rows = len(by_day) + len(by_interval)
+            if not rows:
+                # it used to be kept and then ignored by every update; say so instead
+                entry.update(kind="meter", result="refused", note="no Toronto Hydro readings found in it")
+                return entry
             (ROOT / "data/hydro" / (stem + ext + ".enc")).write_text(json.dumps(seal(raw)))
             entry.update(kind="meter", result="added", rows=rows)
         else:
@@ -1582,7 +1627,7 @@ def _money(hydro, solar, weather):
         return money.build_money(hydro, (solar or {}).get("daily"), HYDRO_INTERVALS, (read_private("data/bills.json") or {}).get("bills"),
                                  (read_private("data/grid_monthly.json") or {}).get("months"), dt.datetime.now(TZ).date())
     except Exception as e:  # costs are extra: never fail the build over them
-        log(f"::warning::cost model failed: {e}")
+        log(f"::warning::cost model failed ({type(e).__name__})")
         return None
 
 
@@ -1617,7 +1662,7 @@ def main():
     try:
         thermostat_days(thermo, solar)
     except Exception as e:  # the day view is extra: never fail the build over it
-        log(f"::warning::thermostat day view failed: {e}")
+        log(f"::warning::thermostat day view failed ({type(e).__name__})")
         (thermo or {}).pop("_hourly", None)
     try:
         extra = insight_alerts(money_out, solar, hydro, weather, dt.datetime.now(TZ).date())
@@ -1626,7 +1671,7 @@ def main():
             print(f"push: {len(extra)} insight(s)")
         send_alerts(problems, solar, pem, extra)
     except Exception as e:  # an alert that can't be sent must never break the build
-        print(f"push: failed ({type(e).__name__}: {e})")
+        print(f"push: failed ({type(e).__name__})")
     data = {
         "generated": dt.datetime.now(TZ).isoformat(timespec="minutes"),
         "hydro": {d: [round(v[0], 2), round(v[1], 2)] for d, v in sorted(hydro.items())},
@@ -1665,7 +1710,7 @@ def main():
         out = encrypt_data(data, PREV_SALT)
         log("data.json encrypted")
     else:
-        out = data
+        out = _finite(data)
         log("::warning::SITE_PASSPHRASE isn't set, so data.json is published unencrypted")
     (OUT / "data.json").write_text(json.dumps(out, separators=(",", ":")))
     gh_output("token_lost", "true" if token_lost else "false")

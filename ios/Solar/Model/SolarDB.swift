@@ -107,7 +107,7 @@ struct SolarDB {
         return out
     }
     func expected(_ d: String) -> Double? { guard let rad = w(d, 4), let k = factorAround(d) else { return nil }; return k * rad }
-    func bill(_ ym: String) -> [String: Any]? { bills.first { ($0["preSolar"] as? Bool) != true && ($0["to"] as? String ?? "").hasPrefix(ym) } }
+    func bill(_ ym: String) -> [String: Any]? { bills.last { ($0["preSolar"] as? Bool) != true && ($0["to"] as? String ?? "").hasPrefix(ym) } }
 }
 
 enum MonthMath {

@@ -218,7 +218,8 @@
   }
 
   // ---------- bills ----------
-  const billFor = (ym) => (state.data.bills || []).find((b) => !b.preSolar && b.to.slice(0, 7) === ym) || null;
+  // the last bill that ends in the month, the one the cost model uses when two do (a meter change, say)
+  const billFor = (ym) => (state.data.bills || []).filter((b) => !b.preSolar && b.to && b.to.slice(0, 7) === ym).pop() || null;
   const lineSum = (lines) => Object.values(lines).reduce((a, [k, r]) => a + Math.round(k * r * 100) / 100, 0);
   const billParts = (b) => {
     const buy = lineSum(b.buy), credit = lineSum(b.credit), k = Object.values(b.buy).reduce((a, [x]) => a + x, 0);
@@ -555,7 +556,7 @@
     } else if (m.grid == null) {
       line = `<p class="sub">${sofar ? "The grid cost shows once the month is over and the meter data is in." : "No meter data or bill for this month, so the grid cost isn't known."}</p>`;
     }
-    const src = isBill
+    const src = isBill && billFor(ym)
       ? `<button type="button" class="linkline" data-sheet="bill">From your Toronto Hydro bill${chev}</button>`
       : m.grid != null ? `<p class="sub">${totals(monthDays(ym)).hDays ? "Estimated from your meter" : "Estimated from the kWh on your later bills"}. No bill on file for ${esc(name)}.</p>` : "";
     return `<section class="first">
