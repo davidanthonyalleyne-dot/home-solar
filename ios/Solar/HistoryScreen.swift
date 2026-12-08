@@ -400,7 +400,7 @@ struct ClimateView: View {
                 LegendDot(color: Palette.aux, text: "Backup")
                 LegendDot(color: Palette.cool, text: "Cooling")
                 Spacer()
-                Text("hours a month").font(.system(.footnote)).foregroundStyle(.secondary)
+                Text("hours a month").font(.system(.footnote)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.top, 26)
             GeometryReader { geo in

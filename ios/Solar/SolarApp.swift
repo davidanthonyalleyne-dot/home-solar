@@ -38,6 +38,9 @@ struct SolarApp: App {
                 }
             }
             .background(Color(uiColor: .systemBackground))
+            // The layout holds up to the largest ordinary text size. At the accessibility sizes above it,
+            // labels were cut ("Generatin…") and numbers broke across lines ("2,44 / 1"), so stop there.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .onChange(of: phase) { _, now in
             gate.phaseChanged(now)

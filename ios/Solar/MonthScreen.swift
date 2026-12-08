@@ -330,7 +330,7 @@ struct DayChart: View {
 struct LegendDot: View {
     let color: Color, text: String
     var body: some View {
-        HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12); Text(text).font(.system(.footnote)).foregroundStyle(.secondary) }
+        HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12); Text(text).font(.system(.footnote)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }   // "Heat-ing" at large text
     }
 }
 

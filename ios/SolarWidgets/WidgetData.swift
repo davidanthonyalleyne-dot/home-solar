@@ -382,7 +382,13 @@ enum SK {
         let f = formatter("h:mm a"); f.amSymbol = "am"; f.pmSymbol = "pm"
         return f.string(from: d)
     }
-    static func kwh(_ v: Double) -> String { abs(v) >= 100 ? String(format: "%.0f", v) : String(format: "%.1f", v) }
+    static func kwh(_ v: Double) -> String {
+        if abs(v) >= 1000 {   // "1,012", not "1012"
+            let f = NumberFormatter(); f.numberStyle = .decimal; f.maximumFractionDigits = 0; f.roundingMode = .halfUp
+            return f.string(from: NSNumber(value: v)) ?? String(format: "%.0f", v)
+        }
+        return abs(v) >= 100 ? String(format: "%.0f", v) : String(format: "%.1f", v)
+    }
     static func dollars(_ v: Double) -> String { "$" + String(format: "%.0f", v.rounded()) }
     static func weekday(_ d: String) -> String {
         guard let date = date(d) else { return "" }
