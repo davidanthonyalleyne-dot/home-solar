@@ -66,6 +66,7 @@ struct SettingsScreen: View {
                         .foregroundStyle(upBad ? Palette.bad : Color.secondary)
                 }
             }
+            if (panels != nil && inv != nil) || y["heating"] is [String: Any] {   // no empty "Your home" heading on a new setup
             Section("Your home") {
                 if let panels, let inv {
                     NavigationLink(value: "system") {
@@ -75,6 +76,7 @@ struct SettingsScreen: View {
                     }
                 }
                 if y["heating"] is [String: Any] { NavigationLink(value: "heating") { SetRow(icon: "house", title: "Heating and cooling") { Text("Heat pump") } } }
+            }
             }
             Section {
                 Toggle(isOn: $landscape) { SetRow(icon: "rectangle.landscape.rotate", title: "Landscape layout") { EmptyView() } }

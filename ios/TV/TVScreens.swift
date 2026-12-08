@@ -36,7 +36,7 @@ struct TVNow: View {
                 HStack(spacing: 40) {
                     TVTile(title: "Today", value: "\(SK.kwh(d.todayKwh)) kWh", sub: d.expected.map { "\(MonthMath.pct(d.todayKwh, $0))% of expected" } ?? "") { go(.now) }
                     TVTile(title: "\(MonthMath.monthName(String(d.day.prefix(7)))) so far", value: "\(MonthMath.kwh(d.month)) kWh", sub: "Open the month") { go(.month) }
-                    TVTile(title: "This year", value: "\(MonthMath.fmt(d.year)) kWh", sub: "\(MonthMath.fmt(d.lifetime)) kWh since \(d.since)") { go(.history) }
+                    TVTile(title: "This year", value: "\(MonthMath.kwh(d.year)) kWh", sub: "\(MonthMath.kwh(d.lifetime)) kWh since \(d.since)") { go(.history) }
                     TVTile(title: "Tomorrow", value: tomorrowValue(d), sub: d.tomorrow.map { t in
                         [t.hi.map { "H \(iInt($0.rounded()))°" }, t.lo.map { "L \(iInt($0.rounded()))°" }].compactMap { $0 }.joined(separator: "  ") } ?? "") { go(.ask) }
                 }

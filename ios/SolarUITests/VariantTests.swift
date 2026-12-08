@@ -117,7 +117,6 @@ final class VariantTests: XCTestCase {
                 }
                 if app.state != .runningForeground { crashed.append("\(v) on \(tab)"); print("SOLAR_CRASH \(v) on \(tab)"); break }
             }
-            app.terminate()
             // a day's page, opened the way a tap on the Month chart opens it: the sample's thermostat day, and yesterday
             let f8 = DateFormatter(); f8.dateFormat = "yyyy-MM-dd"; f8.timeZone = TimeZone(identifier: "America/Toronto")
             for (n, d) in [("Day", "2026-10-27"), ("Yesterday", f8.string(from: Date().addingTimeInterval(-86400)))] {
@@ -128,7 +127,6 @@ final class VariantTests: XCTestCase {
                 day.swipeUp(velocity: .slow); usleep(600_000)
                 record(day, "\(v)-\(n)-2", into: &seen)
                 if day.state != .runningForeground { crashed.append("\(v) on \(n)"); print("SOLAR_CRASH \(v) on \(n)") }
-                day.terminate()
             }
             print("SOLAR_VARIANT_DONE \(v)")
         }
