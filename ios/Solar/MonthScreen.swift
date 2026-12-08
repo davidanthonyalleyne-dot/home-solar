@@ -54,6 +54,7 @@ struct MonthScreen: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
                 }
                 .presentationDetents(PreviewNow.on && ProcessInfo.processInfo.arguments.contains("-dayview") ? [.large] : [.medium, .large])
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // sheets don't take the app's limit by themselves
             }
         }
     }

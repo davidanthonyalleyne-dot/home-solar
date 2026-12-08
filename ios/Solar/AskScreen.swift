@@ -57,7 +57,7 @@ struct AskScreen: View {
             }
         }
         .task { ask.warmUp(json: json); await model.refresh() }
-        .sheet(isPresented: $showPast) { PastChats(ask: ask) }
+        .sheet(isPresented: $showPast) { PastChats(ask: ask).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
     }
 }
 

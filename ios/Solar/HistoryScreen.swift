@@ -138,7 +138,7 @@ struct CostView: View {
                 CO2Line(db: db).padding(.top, 18)
             }
         }
-        .sheet(isPresented: $method) { MethodSheet(db: db) }
+        .sheet(isPresented: $method) { MethodSheet(db: db).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
     }
 }
 
