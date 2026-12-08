@@ -49,7 +49,7 @@ enum SolarStatus {
         let hasUrl = json["connectUrl"] as? String != nil
         if needsConnect {
             connect = hasUrl
-            items.append(StatusItem(level: "warn", title: "SolarEdge needs you to sign in again", note: "The app can't get new numbers until you do." + (updated == nil ? "" : " Showing the last ones, from \(when(s["updated"]))."))))
+            items.append(StatusItem(level: "warn", title: "SolarEdge needs you to sign in again", note: "The app can't get new numbers until you do." + (updated == nil ? "" : " Showing the last ones, from \(when(s["updated"])).")))
         } else if let t = trouble {
             connect = hasUrl
             items.append(StatusItem(level: "warn", title: "No live data from SolarEdge", note: "SolarEdge has refused to renew the app's access since \(when(t)), so the numbers are \(updated == nil ? "not arriving" : "from " + when(s["updated"])). Your panels are fine. Signing in again usually fixes it."))
