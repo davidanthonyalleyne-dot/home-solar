@@ -1,7 +1,7 @@
 # Overview document
 
 `overview.html` describes what Solar does in two pages with screenshots, plus a Technical setup page, printed to `overview.pdf`.
-The footer shows the document version (raise it with each update: 2.0, 2.1 …) and the app version (1.N, `git rev-list --count HEAD -- web`).
+The footer shows the document version (raise it with each update: 2.0, 2.1 …) and the app version, which is the iPhone app's (`MARKETING_VERSION` in `ios/project.yml`). The web app is frozen at 1.123.
 Update it whenever a feature is added, changed or removed.
 
 1. `python3 docs/overview/fake_data.py <real data.json> <sample.json>`: scales and jitters every energy and money figure, so
