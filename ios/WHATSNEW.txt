@@ -1,3 +1,3 @@
-What's new in 1.13.1
-- Rheem water heater sign-in: Email and Password are now labelled, Connect is a proper button, and the page says why the button is grey (the top field needs your EcoNet email address).
-- You can tap the eye to check the password you typed.
+What's new in 1.13.2
+- A day's page now has a Hot water row under Home used, with the water heater's kWh and its share of what the home used that day.
+- The row appears on days your Toronto Hydro meter file covers.

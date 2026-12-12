@@ -564,6 +564,10 @@ struct DaySheet: View {
         let r = db.monthDays(String(d.prefix(7))).first { $0.d == d } ?? SolarDB.Day(d: d)
         var p: [(String, String, Color?)] = []
         if let h = r.home { p.append(("Home used", "\(MonthMath.kwh(h)) kWh", .primary)) }
+        // hot water as part of what the home used; only when the meter covers the day, so the share is real
+        if let h = r.home, h > 0.5, let wk = db.waterKwh(d), wk > 0 {
+            p.append(("Hot water", "\(MonthMath.kwh(wk)) kWh · \(min(100, MonthMath.pct(wk, h)))%", Palette.water))
+        }
         if let i = r.imp { p.append(("Bought from grid", "\(MonthMath.kwh(i)) kWh", nil)) }
         if let pr = r.prod { p.append(("Solar produced", "\(MonthMath.kwh(pr)) kWh", SK.sunColor)) }
         if let pr = r.prod, let ex = db.expected(d), ex > 0.5 { p.append(("Expected from the sunlight", "\(MonthMath.kwh(ex)) kWh · \(MonthMath.pct(pr, ex))%", nil)) }
@@ -591,10 +595,10 @@ struct DaySheet: View {
         let climate = db.climateDay(d)
         let waterFirst = PreviewNow.on && ProcessInfo.processInfo.arguments.contains("-waterFirst")
         return VStack(spacing: 16) {
-            if waterFirst { WaterDay(db: db, d: d) }
+            if waterFirst { WaterDay(db: db, d: d); InfoRows(rows: p) }
             if let climate { ClimateDayView(c: climate, made: r.prod).padding(.bottom, 8) }
             if !waterFirst { WaterDay(db: db, d: d) }
-            InfoRows(rows: p)
+            if !waterFirst { InfoRows(rows: p) }
             InfoRows(rows: w)
             if climate == nil && !t.isEmpty { InfoRows(rows: t) }
         }
