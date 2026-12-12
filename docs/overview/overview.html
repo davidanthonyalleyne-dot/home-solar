@@ -102,7 +102,7 @@
     </div>
   </div>
 
-  <footer><span>Solar · what the app does · Screenshots show sample data, not real figures</span><span class="ver"><span>Document 2.30 · App 1.12.3</span><span>Page 1 of 3</span></span></footer>
+  <footer><span>Solar · what the app does · Screenshots show sample data, not real figures</span><span class="ver"><span>Document 2.31 · App 1.13</span><span>Page 1 of 3</span></span></footer>
 </div>
 
 <div class="page">
@@ -124,16 +124,16 @@
   <div class="cols" style="grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; row-gap: 14px">
     <section><h2>Live from the inverter</h2><p>Power now, today's output and the expected curve, which levels off at the inverter's 6 kW limit. At night a small moon shows the real phase.</p></section>
     <section><h2>Costs that match the bills</h2><p>Credits, delivery, HST and the Ontario rebate are worked out the way Toronto Hydro does. Months without a bill are estimated from the meter.</p></section>
-    <section><h2>Bills, meter, thermostat</h2><p>Add bill PDFs, meter spreadsheets or the ecobee's history from Settings. With the ecobee, a tapped day shows the temperatures, the heating hour by hour beside solar, and what stood out.</p></section>
+    <section><h2>Bills, meter, thermostat</h2><p>Add bill PDFs, meter spreadsheets or the ecobee's history from Settings. With the ecobee, a tapped day shows the temperatures and the heating hour by hour beside solar. Costs and heating trail the newest file.</p></section>
     <section><h2>Alerts</h2><p>When production stops on a sunny day, the inverter faults, SolarEdge goes quiet or a file is added, plus a monthly summary and heavy winter days.</p></section>
     <section><h2>Your home</h2><p>The solar system and the Bosch heat pump, with part and serial numbers for warranty or service, and what to do in an emergency.</p></section>
     <section><h2>Private by design</h2><p>Everything is encrypted with a passphrase before it's published. The Home Screen version unlocks with Face ID or Touch ID, the app with Sign in with Apple.</p></section>
     <section><h2>How it runs</h2><p>A scheduled GitHub job fetches SolarEdge and the weather about every hour, reads new files, rebuilds the site and sends alerts. No server to maintain.</p></section>
-    <section><h2>Good to know</h2><p>Meter and thermostat data come from exported files, so costs and heating trail by however long it's been since the last one.</p></section>
+    <section><h2>Hot water</h2><p>Connect a Rheem water heater in Settings and Month shows what it used and cost, a day shows it hour by hour beside solar, and the Apple TV shows today's. In the apps only.</p></section>
     <section><h2>iPhone, iPad and Apple TV</h2><p>Native apps from TestFlight, with alerts, widgets, Siri, a Live Activity, Control Center, an Excel export and soft piano sounds you can switch off. When left alone, the Apple TV shows the sun on its arc by day and the moon in its phase at night.</p></section>
   </div>
 
-  <footer><span class="num">Updated December 8, 2026</span><span class="ver"><span>Document 2.30 · App 1.12.3</span><span>Page 2 of 3</span></span></footer>
+  <footer><span class="num">Updated December 12, 2026</span><span class="ver"><span>Document 2.31 · App 1.13</span><span>Page 2 of 3</span></span></footer>
 </div>
 
 <div class="page tech" style="gap: 9px">
@@ -146,8 +146,8 @@
     <table>
       <tr><th>Piece</th><th>Version</th><th>What it does</th><th>Loaded from</th><th>Licence</th></tr>
       <tr><td>Web app</td><td>1.123</td><td>Frozen Dec 8, 2026; new work goes to the Apple apps. Five tabs, charts, net metering maths, encryption and Sunny (<code>app.js</code>, <code>lock.js</code>). No framework, SVG charts</td><td>GitHub Pages, this repo's <code>web/</code></td><td>Written for the app</td></tr>
-      <tr><td>iPhone and iPad app</td><td>1.12.3</td><td>SwiftUI, Sign in with Apple, keychain passphrase; widgets, alerts, Live Activity, Siri, Excel export, Sunny on Apple Intelligence (<code>ios/Solar</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
-      <tr><td>Apple TV app</td><td>1.12.3</td><td>Shared model code with tvOS screens, a day and night ambient screen and Top Shelf (<code>ios/TV</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
+      <tr><td>iPhone and iPad app</td><td>1.13</td><td>SwiftUI, Sign in with Apple, keychain passphrase; widgets, alerts, Live Activity, Siri, Excel export, Sunny on Apple Intelligence (<code>ios/Solar</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
+      <tr><td>Apple TV app</td><td>1.13</td><td>Shared model code with tvOS screens, a day and night ambient screen and Top Shelf (<code>ios/TV</code>)</td><td>TestFlight</td><td>Written for the app</td></tr>
       <tr><td>Build job</td><td>Python 3</td><td>Fetches data, reads bills and meter files, models costs, encrypts, sends alerts (<code>scripts/build.py</code>, <code>money.py</code>, <code>parse_bill.py</code>)</td><td>GitHub Actions</td><td>Written for the app</td></tr>
       <tr><td>Transformers.js</td><td>3.5.1</td><td>Runs the speech model in the browser, with ONNX Runtime Web inside</td><td>cdn.jsdelivr.net</td><td>Apache-2.0</td></tr>
       <tr><td>Whisper tiny.en</td><td>Xenova, 8-bit</td><td>Turns a spoken question into text in the browser (about 40 MB)</td><td>huggingface.co</td><td>MIT</td></tr>
@@ -161,8 +161,8 @@
     <table>
       <tr><th>Service</th><th>Used for</th><th>Details</th></tr>
       <tr><td>SolarEdge Monitoring API v2</td><td>Production and alerts</td><td><code>monitoringapi.solaredge.com/v2</code>, OAuth through <code>connect.solaredge.com</code>; refresh token saved back as a secret</td></tr>
-      <tr><td>ecobee</td><td>Heating history</td><td>No API; its CSV export is added from Settings, kept encrypted in <code>data/ecobee/</code></td></tr>
-      <tr><td>Toronto Hydro</td><td>Bills, meter readings</td><td>No API; bills and meter files added from Settings, kept encrypted</td></tr>
+      <tr><td>Rheem EcoNet</td><td>Hot water energy</td><td>No public API; hourly read-only sign-in to <code>rheem.rheemconnect.com</code>; sign-in kept encrypted</td></tr>
+      <tr><td>Toronto Hydro, ecobee</td><td>Bills, meter, heating</td><td>No API; bill, meter and thermostat files added from Settings, kept encrypted</td></tr>
       <tr><td>Open-Meteo</td><td>Weather and forecast</td><td><code>api.open-meteo.com</code> and <code>archive-api.open-meteo.com</code>, no key</td></tr>
       <tr><td>Apple Foundation Models</td><td>Sunny on the iPhone</td><td>On-device model with lookup tools; the app writes each answer's source line from the tools it used; thermostat read live from Apple Home (HomeKit) if on</td></tr>
       <tr><td>Anthropic Claude API</td><td>Sunny fallback</td><td><code>api.anthropic.com/v1/messages</code>, model <code>claude-haiku-5-5</code>, called from the device with a data summary; key kept in the encrypted data</td></tr>
@@ -179,7 +179,7 @@
     <p>This document: <code>docs/overview/</code>; sample data from <code>fake_data.py</code>, shots from <code>shoot.js</code>, PDF from <code>pdf.js</code>.</p>
   </section>
 
-  <footer><span>Solar · technical setup</span><span class="ver"><span>Document 2.30 · App 1.12.3</span><span>Page 3 of 3</span></span></footer>
+  <footer><span>Solar · technical setup</span><span class="ver"><span>Document 2.31 · App 1.13</span><span>Page 3 of 3</span></span></footer>
 </div>
 
 </body>
