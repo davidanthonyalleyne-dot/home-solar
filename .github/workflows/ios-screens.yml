@@ -71,6 +71,8 @@ jobs:
           shot() { name=$1; shift; xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true; xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewNow "$@"; sleep 6; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/screens/$name.png"; }
           shot water-set-connected -settingsPage water
           for v in wateroff watersignin waterdown waternew nowater; do shot water-set-$v -settingsPage water -previewData /tmp/solar-variants/$v.json; done
+          shot water-form-wrong -settingsPage water -previewData /tmp/solar-variants/wateroff.json -waterEmail "not an email" -waterPass sample
+          shot water-form-ready -settingsPage water -previewData /tmp/solar-variants/wateroff.json -waterEmail name@example.com -waterPass sample
           shot water-month -month -waterFirst
           shot water-day -dayview 2026-11-05
           shot water-day-climate -dayview 2026-10-27 -waterFirst

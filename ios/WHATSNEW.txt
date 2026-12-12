@@ -1,5 +1,3 @@
-What's new in 1.13
-- Rheem water heater: connect it in Settings with your EcoNet email and password. Solar reads its energy use about once an hour and never changes the temperature or the mode.
-- Month has a Hot water section: what it used, about what that cost at your time-of-use prices, its share of the home's use and how much ran while your panels were making power.
-- Tap a day on Month to see hot water hour by hour beside solar.
-- Apple TV: a Hot water today tile on Now once the heater is connected.
+What's new in 1.13.1
+- Rheem water heater sign-in: Email and Password are now labelled, Connect is a proper button, and the page says why the button is grey (the top field needs your EcoNet email address).
+- You can tap the eye to check the password you typed.

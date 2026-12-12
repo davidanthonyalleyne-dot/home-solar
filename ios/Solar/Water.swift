@@ -46,15 +46,28 @@ enum WaterLink {
 
 struct WaterPage: View {
     let json: [String: Any]
-    @State private var email = ""
-    @State private var password = ""
+    @State private var email = WaterPage.arg("-waterEmail")        // empty outside the screenshot runs
+    @State private var password = WaterPage.arg("-waterPass")
     @State private var busy = false
     @State private var note: String? = nil
     @State private var noteBad = false
     @State private var confirmOff = false
+    @State private var showPassword = false
     @AppStorage("waterSentAt") private var sentAt = 0.0      // when this iPhone last sent a sign-in or a disconnect
     @AppStorage("waterSentKind") private var sentKind = ""
 
+    /// For the screenshots only: what to show already typed in
+    static func arg(_ name: String) -> String {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments
+        if PreviewNow.on, let i = a.firstIndex(of: name), i + 1 < a.count { return a[i + 1] }
+        #endif
+        return ""
+    }
+    static func looksLikeEmail(_ s: String) -> Bool {
+        let p = s.trimmingCharacters(in: .whitespaces).split(separator: "@", omittingEmptySubsequences: false)
+        return p.count == 2 && !p[0].isEmpty && p[1].contains(".") && !p[1].hasPrefix(".") && !p[1].hasSuffix(".") && !s.trimmingCharacters(in: .whitespaces).contains(" ")
+    }
     private func row(_ k: String, _ v: String) -> some View {
         HStack(alignment: .firstTextBaseline) { Text(k); Spacer(minLength: 12); Text(v).foregroundStyle(.secondary).multilineTextAlignment(.trailing).monospacedDigit() }
     }
@@ -103,28 +116,53 @@ struct WaterPage: View {
                 }
             }
             if status != "down" && status != "nodata" || !connected {
+                // Each field keeps its name beside it: once something is typed, a placeholder is gone and
+                // the two rows looked alike (and iOS blanks the password row in a screenshot).
                 Section {
-                    TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Password", text: $password).textContentType(.password)
+                    HStack(spacing: 12) {
+                        Text("Email").frame(width: 84, alignment: .leading)
+                        TextField("name@example.com", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    HStack(spacing: 12) {
+                        Text("Password").frame(width: 84, alignment: .leading)
+                        Group {
+                            if showPassword { TextField("EcoNet password", text: $password).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                            else { SecureField("EcoNet password", text: $password) }
+                        }
+                        .textContentType(.password)
+                        Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye.slash" : "eye").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain).accessibilityLabel(showPassword ? "Hide the password" : "Show the password")
+                    }
+                } header: {
+                    Text("EcoNet sign-in")
+                } footer: {
+                    Text("The same email and password you use in the EcoNet app.")
+                }
+                Section {
                     Button {
                         guard let upload else { return }
                         busy = true; note = nil
                         Task {
                             do {
                                 try await WaterLink.send(email: email.trimmingCharacters(in: .whitespaces), password: password, upload: upload)
-                                password = ""; sentKind = "connect"; sentAt = Date().timeIntervalSince1970
+                                password = ""; showPassword = false; sentKind = "connect"; sentAt = Date().timeIntervalSince1970
                             } catch { note = "Couldn't send it: \(error.localizedDescription)"; noteBad = true }
                             busy = false
                         }
                     } label: {
-                        HStack { Text(connected ? "Connect again" : "Connect"); if busy { Spacer(); ProgressView() } }
+                        HStack(spacing: 8) { if busy { ProgressView().tint(.white) }; Text(connected ? "Connect again" : "Connect").fontWeight(.semibold) }
+                            .frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
-                    .disabled(busy || upload == nil || !email.contains("@") || password.isEmpty)
-                } header: {
-                    Text("EcoNet sign-in")
+                    .buttonStyle(.borderedProminent).tint(Palette.water)
+                    .disabled(busy || upload == nil || !WaterPage.looksLikeEmail(email) || password.isEmpty)
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } footer: {
-                    Text(note ?? (upload == nil ? "This needs the upload token, which isn't set up." : "Use the email and password from the EcoNet app. They're encrypted on this iPhone with your Solar passphrase and stored that way with your other data, so use a password you don't use anywhere else. Solar reads the heater's energy use about once an hour and never changes the temperature or the mode."))
-                        .foregroundStyle(noteBad && note != nil ? Palette.bad : Color.secondary)
+                    // say why the button is grey, then where the sign-in goes
+                    Text(note ?? (upload == nil ? "This needs the upload token, which isn't set up."
+                                  : !email.isEmpty && !WaterPage.looksLikeEmail(email) ? "The top field needs your EcoNet email address, like name@example.com."
+                                  : email.isEmpty || password.isEmpty ? "Fill in both to connect. They're encrypted on this iPhone with your Solar passphrase and stored that way with your other data, so use a password you don't use anywhere else. Solar reads the heater's energy use about once an hour and never changes the temperature or the mode."
+                                  : "They're encrypted on this iPhone with your Solar passphrase and stored that way with your other data. Solar reads the heater's energy use about once an hour and never changes the temperature or the mode."))
+                        .foregroundStyle((noteBad && note != nil) || (!email.isEmpty && !WaterPage.looksLikeEmail(email)) ? Palette.bad : Color.secondary)
                 }
             }
             if connected { disconnectSection(upload) }
