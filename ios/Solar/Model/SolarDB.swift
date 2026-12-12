@@ -45,6 +45,20 @@ struct SolarDB {
         return ClimateDay(c, solar: solar, estimate: t["estimate"] as? [String: Any])
     }
 
+    // MARK: the Rheem water heater (every sum is worked out by scripts/water.py)
+    var water: [String: Any]? { json["water"] as? [String: Any] }
+    func waterKwh(_ d: String) -> Double? { ((water?["daily"] as? [String: Any])?[d] as? NSNumber)?.doubleValue }
+    func waterHours(_ d: String) -> [Double]? {
+        guard let a = (water?["hours"] as? [String: Any])?[d] as? [Any], a.count == 24 else { return nil }
+        return a.map { ($0 as? NSNumber)?.doubleValue ?? 0 }
+    }
+    func waterDay(_ d: String) -> [String: Any]? { (water?["days"] as? [String: Any])?[d] as? [String: Any] }
+    func waterMonth(_ ym: String) -> [String: Any]? { (water?["months"] as? [String: Any])?[ym] as? [String: Any] }
+    func solarHours(_ d: String) -> [Double]? {
+        guard let a = ((json["solar"] as? [String: Any])?["hours"] as? [String: Any])?[d] as? [Any], a.count == 24 else { return nil }
+        return a.map { ($0 as? NSNumber)?.doubleValue ?? 0 }
+    }
+
     var months: [String] {
         var s = Set(hydro.keys.map { String($0.prefix(7)) })
         daily.keys.forEach { s.insert(String($0.prefix(7))) }
@@ -154,6 +168,7 @@ enum Palette {
     static let faint = dyn(0xAEAEB2, 0x5E5E63)
     static let rule = dyn(0xE6E6E9, 0x2A2A2D)
     static let heat = dyn(0xF2A541, 0xF5B25A)
+    static let water = dyn(0x2C7FB8, 0x5AA9DE)   // hot water: the third data colour, beside graphite and orange
     static let aux = dyn(0xD9381E, 0xF0553A)
     static let bad = dyn(0xD33A2C, 0xFF6B5E)
 }

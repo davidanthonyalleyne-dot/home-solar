@@ -14,7 +14,7 @@ final class VariantTests: XCTestCase {
     var dir: String { env["SOLAR_VARIANTS"] ?? "/tmp/solar-variants" }
     var out: String { dir + "/out" + (env["SOLAR_TAG"].map { "-" + $0 } ?? "") }
     let tabs = ["Now", "Month", "History", "Ask", "Settings"]
-    let pages = ["SolarEdge", "Toronto Hydro", "ecobee thermostat", "Solar system", "Heating and cooling", "Alerts", "Sunny", "Security", "Export data"]
+    let pages = ["SolarEdge", "Toronto Hydro", "ecobee thermostat", "Rheem water heater", "Solar system", "Heating and cooling", "Alerts", "Sunny", "Security", "Export data"]
     static let bad = try! NSRegularExpression(pattern: #"\bnan\b|\binf\b|\bnull\b|\bnil\b|undefined|Optional\(|NSNull|<null>|\b1970\b|\b1969\b|\b0001\b|\b9999\b|(^|[^\d.,])[-−]0(\.0+)?(?![\d.,])|[-−]\$|\$[-−]|\d{7,}|\.\d{4,}"#, options: [.caseInsensitive])
     var findings: [String] = []
 

@@ -66,6 +66,18 @@ jobs:
             sleep 5
             xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/screens/set-$pg-light.png"
           done
+          # the Rheem water heater: its Settings page in each state, Month and a day
+          python3 ../scripts/preview_variants.py /tmp/solar-variants >/dev/null
+          shot() { name=$1; shift; xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true; xcrun simctl launch "$DEV" ca.davidalleyne.solar -previewNow "$@"; sleep 6; xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/screens/$name.png"; }
+          shot water-set-connected -settingsPage water
+          for v in wateroff watersignin waterdown waternew nowater; do shot water-set-$v -settingsPage water -previewData /tmp/solar-variants/$v.json; done
+          shot water-month -month -waterFirst
+          shot water-day -dayview 2026-11-05
+          shot water-day-climate -dayview 2026-10-27 -waterFirst
+          xcrun simctl ui "$DEV" appearance dark
+          shot water-month-dark -month -waterFirst
+          shot water-day-dark -dayview 2026-11-05
+          xcrun simctl ui "$DEV" appearance light
           # the Excel export: made from the sample data, then opened with openpyxl to prove Excel can read it
           xcrun simctl ui "$DEV" appearance light
           xcrun simctl terminate "$DEV" ca.davidalleyne.solar || true

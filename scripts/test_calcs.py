@@ -336,6 +336,66 @@ def test_bad_files():
     check("NaN" not in json.dumps(build._finite({"a": [float("nan"), 1.5, {"b": float("inf")}]})), "the last check before publishing removes NaN")
 
 
+def test_water():
+    """The Rheem water heater: reading EcoNet's replies, the sums, and never stopping the update."""
+    import water
+    tz = build.TZ
+    hrs = water.hours_of([{"name": str(i), "value": 0.5 if i == 7 else 0} for i in range(24)], "You've used 0.5 kWh units of energy")
+    check(hrs is not None and len(hrs) == 24 and hrs[7] == 0.5 and sum(hrs) == 0.5, "hours named 0 to 23 are read")
+    hrs = water.hours_of([{"name": i, "value": 1 if i == 24 else 0} for i in range(1, 25)], "")
+    check(hrs is not None and hrs[23] == 1, "hours named 1 to 24 are shifted")
+    check(water.hours_of([{"name": "Mon", "value": 3}]) is None and water.hours_of([]) is None and water.hours_of(None) is None, "a reply that isn't hours is refused")
+    hrs = water.hours_of([{"name": "3", "value": float("nan")}, {"name": "4", "value": -2}, {"name": "5", "value": 900}, {"name": "6", "value": 2}])
+    check(hrs[3] == 0 and hrs[4] == 0 and hrs[5] == 0 and hrs[6] == 2 and hrs[0] is None, "nonsense readings count as nothing")
+    check(water.hours_of([{"name": "1", "value": 800}], "You've used 800 Wh units")[1] == 0.8, "Wh become kWh")
+    now = dt.datetime(2026, 12, 12, 10, 0, tzinfo=tz)
+    calls = []
+
+    def fake(path, payload, token=None):
+        calls.append(path)
+        if path == "/user/auth":
+            if payload["password"] != "right":
+                raise water.BadSignIn()
+            return {"user_token": "t", "options": {"success": True}}
+        if path.endswith("getUserDataForApp"):
+            return {"success": True, "results": {"locations": [{"equiptments": [{"device_type": "HVAC"}, {"device_type": "WH", "device_name": "1", "serial_number": "S", "@TYPE": "Electric Water Heater", "@RUNNING": "Running"}]}]}}
+        day = payload["start_date"][:10]
+        return {"success": True, "results": {"energy_usage": {"message": "You've used 6 kWh units of energy",
+                "data": [{"name": str(i), "value": 3 if i in (7, 12) else 0} for i in range(24)] if day >= "2026-12-01" else []}}}
+
+    real, water._post = water._post, fake
+    try:
+        st = water.refresh({}, {"email": "a@b.ca", "password": "right", "at": "x"}, now, lambda m: None)
+        check(st["status"] == "ok" and st["hours"]["2026-12-12"][7] == 3 and "2026-12-11" in st["hours"] and st["running"] is True and st["kind"] == "Electric", "a good sign-in reads today and yesterday")
+        n = len(calls)
+        water.refresh(st, {"email": "a@b.ca", "password": "right", "at": "x"}, now + dt.timedelta(minutes=20), lambda m: None)
+        check(len(calls) == n, "it doesn't ask Rheem again within the hour")
+        bad = water.refresh({}, {"email": "a@b.ca", "password": "wrong", "at": "y"}, now, lambda m: None)
+        n = len(calls)
+        water.refresh(bad, {"email": "a@b.ca", "password": "wrong", "at": "y"}, now + dt.timedelta(hours=1), lambda m: None)
+        check(bad["status"] == "signin" and len(calls) == n, "a refused sign-in is reported and not hammered")
+        water.refresh(bad, {"email": "a@b.ca", "password": "right", "at": "z"}, now + dt.timedelta(hours=1), lambda m: None)
+        check(bad["status"] == "ok", "a new password is tried straight away")
+
+        def broken(path, payload, token=None):
+            raise water.Down("HTTP 503")
+        water._post = broken
+        down = water.refresh(dict(st, fetched="2026-12-12T08:00-05:00"), {"email": "a@b.ca", "password": "right", "at": "x"}, now, lambda m: None)
+        check(down["status"] == "down" and down["hours"]["2026-12-12"][7] == 3, "when Rheem is down the readings so far are kept")
+        water._post = lambda *a, **k: {"unexpected": [1, 2, 3]}
+        check(water.refresh({}, {"email": "a@b.ca", "password": "right"}, now, lambda m: None)["status"] in ("signin", "down"), "an unexpected reply doesn't raise")
+    finally:
+        water._post = real
+    import money
+    solar_hours = {"2026-12-11": [0] * 11 + [1, 2, 1] + [0] * 10}
+    out = water.published(st, True, solar_hours, {"2026-12-11": [20.0, 1.0]}, {"2026-12-11": 4.0}, now, money)
+    d = out["days"]["2026-12-11"]
+    check(out["daily"]["2026-12-11"] == 6 and d["sun"] == 2 and d["on"] == 3, f"a day's sums: {d}")   # 12:00 has 2 kWh of sun; 7 am on a Friday in winter is on-peak
+    m = out["months"]["2026-12"]
+    check(m["kwh"] == max(0, sum(v for k, v in out["daily"].items() if k != "2026-12-12")) and m["busiest"] in (7, 12) and "2026-12-12" in out["hours"], f"the month leaves out today, which is still filling in: {m}")
+    check(water.published({}, False, None, None, None, now) is None and water.mask("david@example.com") == "d•••@example.com", "nothing connected publishes nothing; the email is masked")
+
+
 def test_by_hour():
     qh = [(dt.datetime(2026, 7, 1, 12, 15 * k, tzinfo=TZ), 250.0) for k in range(4)] + [(dt.datetime(2026, 7, 1, 13, 0, tzinfo=TZ), 100.0)]
     h = build._by_hour(qh)

@@ -1525,6 +1525,18 @@ def process_inbox():
         elif kind == "alerts":
             on = add_push_device(json.loads(raw))
             entry.update(kind="alerts", result="on" if on else "off")
+        elif kind == "econet":
+            # the Rheem water heater's sign-in, typed in the iPhone app (Settings, Rheem water heater)
+            msg = json.loads(raw)
+            if msg.get("disconnect"):
+                for f in (ROOT / ECONET, _enc_of(ECONET)):
+                    f.unlink(missing_ok=True)
+                entry.update(kind="econet", result="removed")
+            elif isinstance(msg.get("email"), str) and isinstance(msg.get("password"), str) and msg["email"].strip() and msg["password"]:
+                write_private(ECONET, {"email": msg["email"].strip(), "password": msg["password"], "at": now})
+                entry.update(kind="econet", result="saved")
+            else:
+                raise ValueError("no sign-in in it")
         elif kind == "meter":
             ext = ".csv" if ext == "csv" else ".xlsx"
             with tempfile.NamedTemporaryFile(suffix=ext) as t:
@@ -1640,6 +1652,53 @@ def _json_file(path, key):
         return None
 
 
+# ---------- the Rheem water heater (see water.py) ----------
+
+ECONET = "data/econet.json"                  # the EcoNet sign-in from the app, kept as data/econet.enc
+WATER_CACHE = ".token-cache/water.json"      # the readings so far, carried between runs beside the SolarEdge token
+
+
+def read_water(prev, solar, hydro):
+    """The water heater's readings for the apps, or None when it has never been connected.
+    The readings live in two places so that neither a missed download nor an emptied cache loses
+    them: the last published data, and the Actions cache. Nothing is committed for them."""
+    try:
+        import water
+        try:
+            import money
+        except Exception:
+            money = None
+        creds = read_private(ECONET) if _passphrase() else None
+        old = (prev or {}).get("water") or {}
+        state = (read_private(WATER_CACHE) or {}) if _passphrase() else {}
+        if not creds and not old and not state.get("hours"):
+            return None
+        # the newest copy of each day wins; the published copy is the one the apps last saw
+        hours = dict(state.get("hours") or {})
+        for d, hs in (old.get("hours") or {}).items():
+            if d not in hours and isinstance(hs, list) and len(hs) == 24:
+                hours[d] = hs
+        state["hours"] = hours
+        now = dt.datetime.now(TZ)
+        if creds:
+            state = water.refresh(state, creds, now, log)
+        cutoff = (now.date() - dt.timedelta(days=400)).isoformat()
+        state["hours"] = {d: hs for d, hs in state["hours"].items() if d >= cutoff}
+        if _passphrase():
+            (ROOT / WATER_CACHE).parent.mkdir(exist_ok=True)
+            write_private(WATER_CACHE, state)
+        out = water.published(state, bool(creds), (solar or {}).get("hours"), hydro, (solar or {}).get("daily"), now, money)
+        if out:
+            # days older than the hour-by-hour window keep their totals
+            out["daily"] = {**{d: v for d, v in (old.get("daily") or {}).items() if isinstance(v, (int, float))}, **out["daily"]}
+            out["months"] = {**(old.get("months") or {}), **out["months"]}
+            out["since"] = min(out["daily"]) if out["daily"] else None
+        return out
+    except Exception as e:  # the water heater is extra: never fail the build over it
+        log(f"::warning::water heater skipped ({type(e).__name__})")
+        return (prev or {}).get("water")
+
+
 # ---------- build ----------
 
 def main():
@@ -1681,6 +1740,7 @@ def main():
         "bills": (read_private("data/bills.json") or {}).get("bills"),
         "uploads": (read_private("data/uploads.json") or [])[-10:],
         "thermostat": thermo,
+        "water": read_water(prev, solar, hydro),
         # only ever published inside the encrypted data
         "uploadToken": (os.environ.get("UPLOAD_TOKEN") or None) if _passphrase() else None,
         "askKey": (os.environ.get("ANTHROPIC_API_KEY") or None) if _passphrase() else None,

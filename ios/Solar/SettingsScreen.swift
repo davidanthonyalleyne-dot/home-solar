@@ -56,6 +56,9 @@ struct SettingsScreen: View {
                 NavigationLink(value: "thermostat") {
                     SetRow(icon: "thermometer.medium", title: "ecobee thermostat") { Text((t?["to"] as? String).map { "to \(MonthMath.shortDay($0))" } ?? "Not added") }
                 }
+                if j["uploadToken"] as? String != nil || j["water"] is [String: Any] {
+                    NavigationLink(value: "water") { SetRow(icon: "drop", title: "Rheem water heater") { Text(WaterLink.rowStatus(j)) } }
+                }
             }
             if j["uploadToken"] as? String != nil {
                 Section {
@@ -168,7 +171,7 @@ struct SettingsPage: View {
     @State private var voiceName: String? = nil  // looked up off the main thread: the voice list can take seconds to load
 
     static let titles = ["solaredge": "SolarEdge", "hydro": "Toronto Hydro", "thermostat": "ecobee thermostat", "system": "Solar system",
-                         "heating": "Heating and cooling", "alerts": "Alerts", "ask": "Sunny", "security": "Security", "export": "Export data"]
+                         "heating": "Heating and cooling", "water": "Rheem water heater", "alerts": "Alerts", "ask": "Sunny", "security": "Security", "export": "Export data"]
 
     var body: some View {
         List { content }
@@ -187,6 +190,7 @@ struct SettingsPage: View {
         let pv = y["private"] as? [String: Any] ?? [:]
         switch key {
         case "solaredge": solarEdge(s)
+        case "water": WaterPage(json: json)
         case "hydro":
             let h = (json["hydro"] as? [String: Any] ?? [:]).keys.sorted()
             let bills = (json["bills"] as? [[String: Any]] ?? []).filter { ($0["preSolar"] as? Bool) != true }

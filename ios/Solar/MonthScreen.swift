@@ -89,6 +89,8 @@ struct MonthBody: View {
                 }
                 .padding(.bottom, 4)
             }
+            // for the screenshots: -waterFirst brings the Hot water section up where the camera can see it
+            if PreviewNow.on && ProcessInfo.processInfo.arguments.contains("-waterFirst") { HotWater(db: db, ym: ym).padding(.top, 14) }
             if vsize == .compact && landscapePref {
                 // iPhone on its side: the month on the left, the days on the right
                 HStack(alignment: .top, spacing: 28) {
@@ -108,6 +110,7 @@ struct MonthBody: View {
             }
             Facts(db: db, ym: ym).padding(.top, 26)
             Heating(db: db, ym: ym).padding(.top, 26)
+            HotWater(db: db, ym: ym).padding(.top, 26)
             Ledger(db: db, ym: ym, open: $ledgerOpen).padding(.top, 26)
         }
     }
@@ -586,8 +589,11 @@ struct DaySheet: View {
             if let ins = db.th(d, 5) { t.append(("Inside", "⌀ \(MonthMath.fmt(ins, 1))°\(db.th(d, 7).map { "  \(MonthMath.fmt($0))% humidity" } ?? "")", nil)) }
         }
         let climate = db.climateDay(d)
+        let waterFirst = PreviewNow.on && ProcessInfo.processInfo.arguments.contains("-waterFirst")
         return VStack(spacing: 16) {
+            if waterFirst { WaterDay(db: db, d: d) }
             if let climate { ClimateDayView(c: climate, made: r.prod).padding(.bottom, 8) }
+            if !waterFirst { WaterDay(db: db, d: d) }
             InfoRows(rows: p)
             InfoRows(rows: w)
             if climate == nil && !t.isEmpty { InfoRows(rows: t) }

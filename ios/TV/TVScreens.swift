@@ -21,6 +21,9 @@ struct TVNow: View {
                             .symbolRenderingMode(.multicolor)
                         Text("\(iInt(t.rounded()))° \(describe(w.code).lowercased())").font(.system(size: 31)).foregroundStyle(.secondary)
                     }
+                    if waterTile(d.day) != nil, let tm = d.tomorrow {
+                        Text("· tomorrow \(describe(tm.code).lowercased())\(tm.hi.map { ", \(iInt($0.rounded()))°" } ?? "")").font(.system(size: 31)).foregroundStyle(.secondary)
+                    }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
                     Text(SK.kw(d.nowKw)).font(.system(size: 190, weight: .bold)).monospacedDigit().tracking(-4)
@@ -37,8 +40,13 @@ struct TVNow: View {
                     TVTile(title: "Today", value: "\(SK.kwh(d.todayKwh)) kWh", sub: d.expected.map { "\(MonthMath.pct(d.todayKwh, $0))% of expected" } ?? "") { go(.now) }
                     TVTile(title: "\(MonthMath.monthName(String(d.day.prefix(7)))) so far", value: "\(MonthMath.kwh(d.month)) kWh", sub: "Open the month") { go(.month) }
                     TVTile(title: "This year", value: "\(MonthMath.kwh(d.year)) kWh", sub: "\(MonthMath.kwh(d.lifetime)) kWh since \(d.since)") { go(.history) }
-                    TVTile(title: "Tomorrow", value: tomorrowValue(d), sub: d.tomorrow.map { t in
-                        [t.hi.map { "H \(iInt($0.rounded()))°" }, t.lo.map { "L \(iInt($0.rounded()))°" }].compactMap { $0 }.joined(separator: "  ") } ?? "") { go(.ask) }
+                    if let hot = waterTile(d.day) {
+                        // with a Rheem water heater connected it takes the fourth tile; tomorrow moves up beside the weather
+                        TVTile(title: "Hot water today", value: hot.value, sub: hot.sub) { go(.month) }
+                    } else {
+                        TVTile(title: "Tomorrow", value: tomorrowValue(d), sub: d.tomorrow.map { t in
+                            [t.hi.map { "H \(iInt($0.rounded()))°" }, t.lo.map { "L \(iInt($0.rounded()))°" }].compactMap { $0 }.joined(separator: "  ") } ?? "") { go(.ask) }
+                    }
                 }
                 .padding(.top, 34)
             }
@@ -53,6 +61,16 @@ struct TVNow: View {
         } else {
             ProgressView().scaleEffect(2)
         }
+    }
+
+    /// Today's hot water energy, once the heater is connected and has reported
+    func waterTile(_ day: String) -> (value: String, sub: String)? {
+        guard let db = model.db, let w = db.water, (w["connected"] as? Bool) == true, (w["daily"] as? [String: Any])?.isEmpty == false else { return nil }
+        var sub: [String] = []
+        if (w["status"] as? String ?? "") != "ok" { sub.append("not answering") }
+        else if (w["running"] as? Bool) == true { sub.append("heating now") }
+        if let s = (db.waterDay(day)?["sun"] as? NSNumber)?.doubleValue, s >= 0.05 { sub.append("\(MonthMath.kwh(s)) from solar") }
+        return ("\(MonthMath.kwh(db.waterKwh(day) ?? 0)) kWh", sub.joined(separator: " · "))
     }
 
     func tomorrowValue(_ d: NowData) -> String {

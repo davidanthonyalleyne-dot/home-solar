@@ -1,7 +1,5 @@
-What's new in 1.12.3
-- The status dot no longer turns yellow every evening. It was treating the normal overnight pause in new numbers as "numbers are late".
-- If the hourly update stops for more than a day and a half, the dot now says so. It used to go back to green.
-- Apple TV: today's line no longer drops to zero at its end, and you get a message instead of a spinner that never stops when the data can't be reached.
-- With very large text turned on, labels and numbers are no longer cut off or broken across lines.
-- A SolarEdge alert now shows its name in Settings, not only its details.
-- Small fixes to totals just after midnight on the 1st, rounding, and wording when there is no last reading.
+What's new in 1.13
+- Rheem water heater: connect it in Settings with your EcoNet email and password. Solar reads its energy use about once an hour and never changes the temperature or the mode.
+- Month has a Hot water section: what it used, about what that cost at your time-of-use prices, its share of the home's use and how much ran while your panels were making power.
+- Tap a day on Month to see hot water hour by hour beside solar.
+- Apple TV: a Hot water today tile on Now once the heater is connected.

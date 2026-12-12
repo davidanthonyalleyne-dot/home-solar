@@ -63,6 +63,36 @@ def rolled(base, now):
     if isinstance(v["weather"].get("tomorrow"), list) and v["weather"]["tomorrow"]:
         v["weather"]["tomorrow"][0] = tm
     v["weather"]["current"]["time"] = now.strftime("%Y-%m-%dT%H:%M")
+    return fake_water(v, now)
+
+
+def fake_water(v, now, days=45):
+    """A made-up Rheem water heater for the sample: morning showers, evening dishes, weekend laundry."""
+    import math, random
+    import money, water
+    rnd = random.Random(7)
+    hours, today = {}, now.date()
+    sol = v["solar"].setdefault("hours", {})
+    for back in range(days, -1, -1):
+        d = today - datetime.timedelta(days=back)
+        k = d.isoformat()
+        hs = [0.0] * 24
+        for h, amount in [(6, 1.4), (7, 2.9), (8, 0.6), (12, 0.4), (18, 1.1), (19, 2.3), (20, 0.9), (22, 0.5)]:
+            hs[h] = round(max(0, amount * rnd.uniform(0.5, 1.3)), 2)
+        if d.weekday() >= 5:
+            hs[11] = round(rnd.uniform(1.5, 3.2), 2); hs[13] = round(rnd.uniform(0.8, 2.4), 2)
+        for h in (2, 15):
+            hs[h] = round(rnd.uniform(0.1, 0.4), 2)   # keeping the tank warm
+        if back == 0:
+            hs = [x if i < now.hour else 0.0 for i, x in enumerate(hs)]
+        hours[k] = hs
+        made = v["solar"]["daily"].get(k)
+        if made is not None and k not in sol:   # the day's solar spread over the daylight hours
+            bell = [math.exp(-((i - 12.2) / 2.3) ** 2) if 8 <= i <= 16 else 0 for i in range(24)]
+            sol[k] = [round(made * x / sum(bell), 2) for x in bell]
+    state = {"hours": hours, "status": "ok", "kind": "Electric", "running": True, "account": water.mask("david@example.com"),
+             "updated": (now - datetime.timedelta(minutes=50)).isoformat(timespec="minutes")}
+    v["water"] = water.published(state, True, sol, v.get("hydro"), v["solar"]["daily"], now, money)
     return v
 
 
@@ -82,6 +112,12 @@ def variants(base, now):
     v = make("weathernull"); v["weather"]["current"] = None; v["weather"]["tomorrow"] = []
     v = make("nokeys"); v.pop("askKey", None); v.pop("uploadToken", None)
     v = make("nomoney"); v["money"] = None   # what the build publishes when the cost model fails
+    v = make("nowater"); v.pop("water", None)
+    v = make("watersignin"); v["water"].update(status="signin", running=None)
+    v = make("waterdown"); v["water"].update(status="down", running=None, downSince=(now - datetime.timedelta(hours=7)).isoformat(timespec="minutes"))
+    v = make("wateroff"); v["water"].update(connected=False, status="off", account=None, running=None)
+    v = make("waternew"); v["water"] = {"connected": True, "status": "ok", "kind": "Electric", "account": "d•••@example.com", "running": None, "updated": None,
+                                         "since": None, "daily": {}, "hours": {}, "days": {}, "months": {}}
     v = make("nosystem"); v.pop("system", None)
     v = make("solarnulls")
     for k in ("error", "authTroubleSince", "alertsChecked", "nowKw", "today", "month", "year", "lifetime", "peakKw", "installed", "todayCurve", "inverter", "equipment", "benefits"):
@@ -127,6 +163,12 @@ def variants(base, now):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--sample":   # put the made-up water heater into the bundled sample itself, as of the sample's own day
+        path = os.path.join(HERE, "..", "ios", "Preview", "sample-data.json")
+        s = json.load(open(path))
+        when = datetime.datetime.fromisoformat(s["solar"]["todayDate"] + "T10:55:00").replace(tzinfo=TZ)
+        json.dump(fake_water(s, when), open(path, "w"))
+        sys.exit(0)
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     now = datetime.datetime.now(TZ)
