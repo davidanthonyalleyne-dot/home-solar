@@ -1,0 +1,25 @@
+# A one-off look at what the Rheem water heater reports through EcoNet. Run it by hand.
+# It prints which readings exist and how many points, never the readings themselves.
+name: Look at the water heater (EcoNet)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pyeconet==0.3.3
+      - name: Ask EcoNet what the heater reports
+        env:
+          ECONET_EMAIL: ${{ secrets.ECONET_EMAIL }}
+          ECONET_PASSWORD: ${{ secrets.ECONET_PASSWORD }}
+        run: python3 scripts/econet_probe.py
