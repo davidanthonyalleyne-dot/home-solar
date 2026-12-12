@@ -437,6 +437,7 @@ struct PreviewNow: View {
         let f = ISO8601DateFormatter(); f.timeZone = SolarConfig.tz
         s["updated"] = f.string(from: Date().addingTimeInterval(-mins * 60)); s["todayDate"] = SK.day(Date())
         j["solar"] = s
+        PreviewData.waterToday(&j)
         return j
     }
     @State private var tab = PreviewNow.startTab

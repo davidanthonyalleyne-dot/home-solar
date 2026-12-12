@@ -15,6 +15,17 @@ enum PreviewData {
         guard let p = path, let d = FileManager.default.contents(atPath: p) else { return nil }
         return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
+    /// The bundled sample's water heater stops on the sample's own last day. For the screenshots, give
+    /// today a morning's worth, copied from that last day, so "Hot water today" isn't an empty zero.
+    static func waterToday(_ j: inout [String: Any]) {
+        guard var w = j["water"] as? [String: Any], var daily = w["daily"] as? [String: Any], let last = daily.keys.sorted().last else { return }
+        let today = SK.day(Date())
+        guard last < today else { return }
+        var hours = w["hours"] as? [String: Any] ?? [:], days = w["days"] as? [String: Any] ?? [:]
+        daily[today] = daily[last]; hours[today] = hours[last]; days[today] = days[last]
+        w["daily"] = daily; w["hours"] = hours; w["days"] = days
+        j["water"] = w
+    }
     /// What refresh() does with a fresh download, minus the download
     @MainActor static func load(into m: NowModel) async {
         guard path != nil else { return }
