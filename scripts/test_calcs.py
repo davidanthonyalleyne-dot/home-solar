@@ -370,6 +370,15 @@ def test_water():
         n = len(calls)
         water.refresh(st, {"email": "a@b.ca", "password": "right", "at": "x"}, now + dt.timedelta(minutes=20), lambda m: None)
         check(len(calls) == n, "it doesn't ask Rheem again within the hour")
+        # older days: 20 a run, newest first, and it stops once a month of days in a row is empty
+        deep = dict(st, hours=dict(st["hours"]), tried=list(st["tried"]))
+        asks = []
+        for i in range(1, 8):
+            n = len(calls)
+            water.refresh(deep, {"email": "a@b.ca", "password": "right", "at": "x"}, now + dt.timedelta(hours=i), lambda m: None)
+            asks.append(len(calls) - n - 4)   # less the sign-in, the list, today and yesterday; the first run above asked for 20 too
+        check(min(deep["hours"]) == "2026-12-01" and len(deep["hours"]) == 12, f"every past day Rheem has is kept: {min(deep['hours'])}")
+        check(max(asks) <= water.BACKFILL_PER_RUN and asks[-1] == 0 and sum(asks) + water.BACKFILL_PER_RUN == 10 + water.END_AFTER, f"it stops asking once a month of days comes back empty: {asks}")
         bad = water.refresh({}, {"email": "a@b.ca", "password": "wrong", "at": "y"}, now, lambda m: None)
         n = len(calls)
         water.refresh(bad, {"email": "a@b.ca", "password": "wrong", "at": "y"}, now + dt.timedelta(hours=1), lambda m: None)

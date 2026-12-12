@@ -21,8 +21,9 @@ SYSTEM_KEY = "e2e699cb0bb0bbb88fc8858cb5a401"
 SYSTEM_SECRET = "E2E699CB0BE6C6FADDB1B0BC9A20"
 
 KEEP_HOURS_DAYS = 400     # hour-by-hour days published to the apps
-BACKFILL_DAYS = 31        # how far back to ask for on first connect
-BACKFILL_PER_RUN = 6      # past days asked for in one run, to stay polite
+BACKFILL_DAYS = 399       # how far back to ask for: everything the apps keep hour by hour
+BACKFILL_PER_RUN = 20     # past days asked for in one run, to stay polite
+END_AFTER = 30            # this many empty days in a row means Rheem has nothing older
 EVERY_MIN = 50            # Rheem's numbers change about once an hour
 SIGNIN_RETRY_H = 6        # after a refused sign-in, don't hammer the account
 
@@ -141,17 +142,27 @@ def refresh(state, creds, now, log=print):
             if hrs:
                 state["hours"][d.isoformat()] = hrs
                 got += 1
-        # the days before you connected, a few each run, each asked for once
-        asked = 0
+        # the days before you connected, some each run, each asked for once, newest first, until
+        # Rheem has had nothing for a month of days in a row
+        asked = empty = 0
         for back in range(2, BACKFILL_DAYS + 1):
             d = (today - dt.timedelta(days=back)).isoformat()
-            if d in state["hours"] or d in state["tried"] or asked >= BACKFILL_PER_RUN:
+            if d in state["hours"]:
+                empty = 0
                 continue
+            if d in state["tried"]:
+                empty += 1
+                continue
+            if empty >= END_AFTER or asked >= BACKFILL_PER_RUN:
+                break
             asked += 1
-            state["tried"].append(d)
             hrs = usage(token, h, dt.date.fromisoformat(d), tz)
+            state["tried"].append(d)   # only once Rheem has answered, so a day it was down for is asked again
             if hrs and any(v for v in hrs if v):
                 state["hours"][d] = hrs
+                empty = 0
+            else:
+                empty += 1
         state["tried"] = sorted(state["tried"])[-BACKFILL_DAYS - 5:]
         state["status"] = "ok" if got else "nodata"
         if got:
