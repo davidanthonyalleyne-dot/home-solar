@@ -49,6 +49,23 @@ jobs:
           cat "$RUNNER_TEMP/run.log" | tail -40 || true
           R=$(ls -t ~/Library/Logs/DiagnosticReports/Solar* 2>/dev/null | head -1); [ -n "$R" ] && { echo "crash report:"; head -c 6000 "$R"; } || true
           [ -n "$(ls "$RUNNER_TEMP/macshots" 2>/dev/null)" ] || { echo "::error::The app made no pictures"; exit 1; }
+      - name: Package a copy to try (not from the App Store, so the first open is a right-click and Open)
+        run: |
+          xcodebuild build -project SolarMac.xcodeproj -scheme SolarMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/ddr" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/release.log" 2>&1 \
+            || { grep -E "error:" "$RUNNER_TEMP/release.log" | sort -u | head -40; exit 1; }
+          REL="$RUNNER_TEMP/ddr/Build/Products/Release/Solar.app"
+          # signed to run locally, in the sandbox with network access only
+          codesign --force --deep --options runtime --entitlements Solar/Solar.entitlements -s - "$REL"
+          codesign -dv "$REL" 2>&1 | grep -E "Identifier|Signature|flags" || true
+          lipo -archs "$REL/Contents/MacOS/Solar"
+          mkdir -p "$RUNNER_TEMP/pkg"
+          ditto -c -k --keepParent "$REL" "$RUNNER_TEMP/pkg/Solar-for-Mac.zip"
+          ls -la "$RUNNER_TEMP/pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solar-for-Mac
+          path: ${{ runner.temp }}/pkg/Solar-for-Mac.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with:
