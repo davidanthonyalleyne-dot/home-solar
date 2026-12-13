@@ -1,3 +1,3 @@
-What's new in 1.13.2
-- A day's page now has a Hot water row under Home used, with the water heater's kWh and its share of what the home used that day.
-- The row appears on days your Toronto Hydro meter file covers.
+What's new in 1.13.3
+- Settings, Security has a Show passphrase button. It asks for Face ID, Touch ID or your passcode first, and hides the passphrase again after a minute.
+- Use it to set up Solar on another device.

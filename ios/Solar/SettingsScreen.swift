@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import LocalAuthentication
 
 // Phase five: Settings in SwiftUI, the way iOS Settings looks. Ported from web/app.js
 // (settingsScreen, settingsPage, solarStatusCard, systemStatus, solarRows, inverterRows,
@@ -166,6 +167,8 @@ struct SettingsPage: View {
     let json: [String: Any]
     let onLock: () -> Void
     @State private var armed = false
+    @State private var shown: String? = nil       // the passphrase, while it's on show in Security
+    @State private var revealNote: String? = nil
     @State private var engine = SunnyEngine.chosen
     @State private var indoorOn = Indoor.on
     @State private var voiceName: String? = nil  // looked up off the main thread: the voice list can take seconds to load
@@ -280,6 +283,20 @@ struct SettingsPage: View {
                 row("Unlock", "Sign in with Apple")
                 row("Passphrase", SharedVault.passphrase != nil ? "In this iPhone's keychain" : "Not entered")
             } footer: { Text("Everything Solar publishes is encrypted with your passphrase. This \(Bio.device) keeps it in its keychain, shared only with Solar's widgets, so the app opens without asking again. The \(Bio.device)'s own passcode is what protects it.") }
+            if SharedVault.passphrase != nil || PreviewNow.on {
+                Section {
+                    if let p = shown {
+                        Text(p).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                            .onDisappear { shown = nil }
+                        Button("Hide") { shown = nil }
+                    } else {
+                        Button("Show passphrase") { reveal() }
+                    }
+                } footer: {
+                    Text(revealNote ?? (shown != nil ? "Hides again after a minute, or when you leave this page."
+                                        : "Asks for \(Bio.name) first. Use it to set up Solar on another device, like a Mac."))
+                }
+            }
             Section { Button("Sign out", role: .destructive, action: onLock) } footer: { Text("Solar stays signed in until you sign out here.") }
             Section {
                 Button(armed ? "Tap again to forget it" : "Forget the passphrase on this iPhone", role: .destructive) {
@@ -287,6 +304,24 @@ struct SettingsPage: View {
                 }
             } footer: { Text("Also signs you out; Solar asks for both next open, and widgets wait till then.") }
         default: EmptyView()
+        }
+    }
+
+    /// Shows the passphrase only after Face ID, Touch ID or the passcode, and puts it away again after a minute
+    private func reveal() {
+        let c = LAContext()
+        guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
+            revealNote = "Set a passcode on this \(Bio.device) first; Solar won't show the passphrase on a device anyone can open."
+            return
+        }
+        c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Show your Solar passphrase") { ok, _ in
+            Task { @MainActor in
+                guard ok else { return }
+                revealNote = nil
+                shown = SharedVault.passphrase
+                try? await Task.sleep(for: .seconds(60))
+                shown = nil
+            }
         }
     }
 

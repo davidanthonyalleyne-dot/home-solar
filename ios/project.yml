@@ -6,7 +6,7 @@ options:
     tvOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "1.13.2"
+    MARKETING_VERSION: "1.13.3"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: M8GX2N7YR2
@@ -35,6 +35,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Your spoken question to Sunny is turned into text on this iPhone.
         NSHomeKitUsageDescription: Sunny reads your thermostat in Apple Home when you ask it something, so it knows the temperature inside. Nothing is saved.
         NSCameraUsageDescription: Solar uses the camera if you choose to photograph a Toronto Hydro bill to upload.
+        NSFaceIDUsageDescription: Solar uses Face ID before it shows your passphrase in Settings.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [ca.davidalleyne.solar.refresh]
