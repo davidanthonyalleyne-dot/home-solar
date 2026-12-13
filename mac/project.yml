@@ -1,0 +1,44 @@
+# Solar for the Mac. Its own project so a change here never rebuilds the iPhone or Apple TV apps.
+# It compiles the same model files they do, straight from ../ios, and runs on macOS 12 and later
+# on Intel and Apple silicon.
+name: SolarMac
+options:
+  bundleIdPrefix: ca.davidalleyne
+  deploymentTarget:
+    macOS: "12.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: M8GX2N7YR2
+targets:
+  SolarMac:
+    type: application
+    platform: macOS
+    sources:
+      - Solar
+      - path: ../ios/Solar/Model/SolarDB.swift
+      - path: ../ios/Solar/Model/NowModel.swift
+      - path: ../ios/Solar/Model/Status.swift
+      - path: ../ios/Solar/Model/PreviewData.swift
+      - path: ../ios/Solar/GitHub.swift
+      - path: ../ios/SolarWidgets/WidgetData.swift
+      - path: ../ios/Preview/sample-data.json
+        buildPhase: resources
+      - path: ../ios/Sounds
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ca.davidalleyne.solar
+        PRODUCT_NAME: Solar
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Solar
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Solar/Solar.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ARCHS: "arm64 x86_64"
+        ONLY_ACTIVE_ARCH: NO
+        SWIFT_VERSION: "5.0"

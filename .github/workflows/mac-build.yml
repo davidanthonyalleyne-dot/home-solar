@@ -1,0 +1,56 @@
+name: Mac app build
+
+# Builds Solar for the Mac (macOS 12 and later, Intel and Apple silicon), runs it on the bundled
+# sample numbers and saves a picture of each screen, attached to the run as "macshots".
+# Runs on pushes to the mac-app branch that touch the Mac app, or by hand.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-app]
+    paths: ["mac/**", ".github/workflows/mac-build.yml"]
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use the newest released Xcode and SDK
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "::error::No released Xcode on this runner"; ls /Applications | grep Xcode; exit 1; fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Build for Intel and Apple silicon
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project SolarMac.xcodeproj -scheme SolarMac -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E "error:|error :" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/(mac|ios)/#\1/#' | sort -u | head -80; tail -5 "$RUNNER_TEMP/build.log"; exit 1; }
+          grep -E "warning:" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/(mac|ios)/#\1/#' | grep "^mac/" | sort -u | head -30 || true
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Debug" -maxdepth 1 -name "Solar.app")
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          lipo -archs "$APP/Contents/MacOS/Solar"
+          # the oldest macOS each half will run on
+          for a in x86_64 arm64; do otool -arch $a -l "$APP/Contents/MacOS/Solar" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version " | head -1; done
+      - name: Photograph each screen on sample numbers
+        run: |
+          mkdir -p "$RUNNER_TEMP/macshots"
+          "$APP/Contents/MacOS/Solar" -preview -shots "$RUNNER_TEMP/macshots" > "$RUNNER_TEMP/run.log" 2>&1 &
+          PID=$!
+          for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/macshots" || true
+          tail -20 "$RUNNER_TEMP/run.log" || true
+          [ -n "$(ls "$RUNNER_TEMP/macshots" 2>/dev/null)" ] || { echo "::error::The app made no pictures"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macshots
+          path: ${{ runner.temp }}/macshots
+          if-no-files-found: ignore
