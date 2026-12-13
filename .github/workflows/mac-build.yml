@@ -43,10 +43,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/macshots"
           "$APP/Contents/MacOS/Solar" -preview -shots "$RUNNER_TEMP/macshots" > "$RUNNER_TEMP/run.log" 2>&1 &
           PID=$!
-          for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 1; done
-          kill $PID 2>/dev/null || true
+          for i in $(seq 1 75); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then echo "still running after 75 s"; kill $PID; else wait $PID; echo "exit code $?"; fi
           ls -la "$RUNNER_TEMP/macshots" || true
-          tail -20 "$RUNNER_TEMP/run.log" || true
+          cat "$RUNNER_TEMP/run.log" | tail -40 || true
+          R=$(ls -t ~/Library/Logs/DiagnosticReports/Solar* 2>/dev/null | head -1); [ -n "$R" ] && { echo "crash report:"; head -c 6000 "$R"; } || true
           [ -n "$(ls "$RUNNER_TEMP/macshots" 2>/dev/null)" ] || { echo "::error::The app made no pictures"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()

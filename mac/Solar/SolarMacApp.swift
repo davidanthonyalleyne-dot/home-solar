@@ -305,8 +305,19 @@ enum MacPreview {
     @MainActor static func photograph(into dir: String) async {
         let state = MacState.shared
         let pause = { (s: Double) async in try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
-        await pause(2.5)
-        NSApp.windows.first { $0.contentView != nil && $0.isVisible }?.setContentSize(NSSize(width: 1180, height: 780))
+        let say = { (t: String) in FileHandle.standardError.write(Data(("shots: " + t + "\n").utf8)) }
+        // wait for the window, up to 15 seconds
+        var window: NSWindow?
+        for _ in 0..<30 {
+            window = NSApp.windows.first { $0.contentView != nil && $0.frame.width > 300 }
+            if window != nil { break }
+            await pause(0.5)
+        }
+        say("windows \(NSApp.windows.count), found \(window != nil), visible \(window?.isVisible ?? false)")
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        window?.setContentSize(NSSize(width: 1180, height: 780))
+        await pause(2)
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let latest = state.model.db?.defaultMonth
         let steps: [(String, () -> Void)] = [
@@ -321,16 +332,16 @@ enum MacPreview {
             for (name, go) in steps {
                 go()
                 await pause(1.2)
-                snap("\(dir)/\(name)-\(mode).png")
+                say("\(name)-\(mode) \(snap("\(dir)/\(name)-\(mode).png", window) ? "saved" : "not saved")")
             }
         }
         NSApp.terminate(nil)
     }
 
-    @MainActor private static func snap(_ path: String) {
-        guard let w = NSApp.windows.first(where: { $0.contentView != nil && $0.isVisible }), let v = w.contentView,
-              let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+    @MainActor private static func snap(_ path: String, _ window: NSWindow?) -> Bool {
+        guard let v = window?.contentView, v.bounds.width > 0, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return false }
         v.cacheDisplay(in: v.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        guard let png = rep.representation(using: .png, properties: [:]) else { return false }
+        return (try? png.write(to: URL(fileURLWithPath: path))) != nil
     }
 }
