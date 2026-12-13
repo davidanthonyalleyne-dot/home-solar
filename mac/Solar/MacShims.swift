@@ -55,6 +55,12 @@ enum Sound: String, CaseIterable {
     }
 }
 
+/// The iPhone and Apple TV apps ask GitHub for a fresh update when the numbers are late. The Mac
+/// leaves that to them for now: their code for it needs a newer macOS than 12.
+enum GitHub {
+    static func nudgeIfLate(updated: Date?, token: String?) async {}
+}
+
 /// The translucent sidebar material
 struct SidebarMaterial: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {

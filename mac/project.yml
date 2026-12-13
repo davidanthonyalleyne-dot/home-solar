@@ -22,7 +22,6 @@ targets:
       - path: ../ios/Solar/Model/NowModel.swift
       - path: ../ios/Solar/Model/Status.swift
       - path: ../ios/Solar/Model/PreviewData.swift
-      - path: ../ios/Solar/GitHub.swift
       - path: ../ios/SolarWidgets/WidgetData.swift
       - path: ../ios/Preview/sample-data.json
         buildPhase: resources
