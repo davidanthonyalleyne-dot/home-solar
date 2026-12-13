@@ -265,7 +265,7 @@ struct MacSettings: View {
 // MARK: - Sample numbers, for screenshots
 
 /// Debug builds only: launched with -preview, the app shows the bundled sample data with no lock.
-/// With -shots <folder> it also saves a picture of each screen there and quits.
+/// With SOLAR_SHOTS=<folder> in the environment it also saves a picture of each screen there and quits.
 enum MacPreview {
     static var on: Bool {
         #if DEBUG
@@ -275,9 +275,9 @@ enum MacPreview {
         #endif
     }
     static var shotsDir: String? {
-        let a = ProcessInfo.processInfo.arguments
-        guard on, let i = a.firstIndex(of: "-shots"), i + 1 < a.count else { return nil }
-        return a[i + 1]
+        // from the environment, not an argument: AppKit takes a path argument for a file to open
+        guard on, let d = ProcessInfo.processInfo.environment["SOLAR_SHOTS"], !d.isEmpty else { return nil }
+        return d
     }
 
     @MainActor static func model() -> NowModel {
@@ -306,18 +306,15 @@ enum MacPreview {
         let state = MacState.shared
         let pause = { (s: Double) async in try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
         let say = { (t: String) in FileHandle.standardError.write(Data(("shots: " + t + "\n").utf8)) }
-        // wait for the window, up to 15 seconds
-        var window: NSWindow?
-        for _ in 0..<30 {
-            window = NSApp.windows.first { $0.contentView != nil && $0.frame.width > 300 }
-            if window != nil { break }
-            await pause(0.5)
-        }
-        say("windows \(NSApp.windows.count), found \(window != nil), visible \(window?.isVisible ?? false)")
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        window?.setContentSize(NSSize(width: 1180, height: 780))
-        await pause(2)
+        // its own window, so the pictures don't depend on what the system decided to open
+        let size = NSSize(width: 1180, height: 780)
+        let host = NSHostingView(rootView: RootView(state: state).frame(width: size.width, height: size.height))
+        let window: NSWindow? = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window?.titlebarAppearsTransparent = true
+        window?.contentView = host
+        window?.orderFrontRegardless()
+        say("windows \(NSApp.windows.count)")
+        await pause(2.5)
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let latest = state.model.db?.defaultMonth
         let steps: [(String, () -> Void)] = [

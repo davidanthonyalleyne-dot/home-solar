@@ -41,7 +41,7 @@ jobs:
       - name: Photograph each screen on sample numbers
         run: |
           mkdir -p "$RUNNER_TEMP/macshots"
-          "$APP/Contents/MacOS/Solar" -preview -shots "$RUNNER_TEMP/macshots" > "$RUNNER_TEMP/run.log" 2>&1 &
+          SOLAR_SHOTS="$RUNNER_TEMP/macshots" "$APP/Contents/MacOS/Solar" -preview > "$RUNNER_TEMP/run.log" 2>&1 &
           PID=$!
           for i in $(seq 1 75); do kill -0 $PID 2>/dev/null || break; sleep 1; done
           if kill -0 $PID 2>/dev/null; then echo "still running after 75 s"; kill $PID; else wait $PID; echo "exit code $?"; fi
