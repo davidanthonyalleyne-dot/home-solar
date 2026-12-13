@@ -6,7 +6,7 @@ import SwiftUI
 // once Solar has been unlocked on this iPhone.
 
 private func freshSnapshot() async -> Snapshot? {
-    if let s = await Snapshot.build() { s.cache(); return s }
+    if let s = await Snapshot.build(light: true) { s.cache(); return s }
     return Snapshot.cached()
 }
 

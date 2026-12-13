@@ -139,9 +139,19 @@ enum MonthMath {
     }
     static func fmt(_ v: Double?, _ dp: Int = 0) -> String {
         guard let v, !v.isNaN else { return "–" }
+        return numberFormatter(dp).string(from: NSNumber(value: v)) ?? "\(v)"
+    }
+    // A screen formats dozens of numbers each time it draws, and making a NumberFormatter is slow,
+    // so one is kept for each number of decimals. Reading from one is safe across threads.
+    private static let numberLock = NSLock()
+    nonisolated(unsafe) private static var numberFormatters: [Int: NumberFormatter] = [:]
+    private static func numberFormatter(_ dp: Int) -> NumberFormatter {
+        numberLock.lock(); defer { numberLock.unlock() }
+        if let f = numberFormatters[dp] { return f }
         let f = NumberFormatter(); f.numberStyle = .decimal; f.minimumFractionDigits = dp; f.maximumFractionDigits = dp
         f.roundingMode = .halfUp   // 2.5 is 3, as in the web app; the default rounds halves to the even number
-        return f.string(from: NSNumber(value: v)) ?? "\(v)"
+        numberFormatters[dp] = f
+        return f
     }
     static func kwh(_ v: Double) -> String { abs(v) >= 100 ? fmt(v) : fmt(v, 1) }
     static func dollars(_ v: Double) -> String { (v < 0 ? "−$" : "$") + fmt(abs(v).rounded()) }

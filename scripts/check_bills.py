@@ -1,6 +1,6 @@
 """Checks each bill in data/bills.json adds up the way the printed bill does.
 Run it after typing in a new bill: python3 scripts/check_bills.py"""
-import json
+
 import sys
 from pathlib import Path
 

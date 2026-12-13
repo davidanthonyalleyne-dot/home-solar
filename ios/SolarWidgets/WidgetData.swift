@@ -18,6 +18,8 @@ import SwiftUI
 enum SolarConfig {
     static let site = URL(string: "https://davidanthonyalleyne-dot.github.io/home-solar/")!
     static var dataURL: URL { URL(string: "data.json?t=\(Int(Date().timeIntervalSince1970))", relativeTo: site)! }
+    /// now.json: the few KB the widgets, Top Shelf and Siri draw from, published beside data.json
+    static var nowURL: URL { URL(string: "now.json?t=\(Int(Date().timeIntervalSince1970))", relativeTo: site)! }
     static let tz = TimeZone(identifier: "America/Toronto")!
 }
 
@@ -136,22 +138,36 @@ enum SolarCrypto {
         }
         return cached()
     }
+    /// The small now.json. A widget refresh downloads a few KB this way where data.json is hundreds.
+    /// Nil when it isn't published yet or won't open, and the caller falls back to data.json.
+    /// It leaves the app's own copy of the full data alone.
+    static func latestNow() async -> [String: Any]? {
+        var req = URLRequest(url: SolarConfig.nowURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return open(data, remember: false)
+    }
     /// The last data.json downloaded, opened from the copy kept on this device.
     static func cached() -> [String: Any]? { BoxCache.load().flatMap { open($0) } }
 
     /// Opens a downloaded data.json with the passphrase from the keychain. Throws nothing: nil means no
     /// passphrase yet, or one that no longer fits.
-    static func open(_ data: Data) -> [String: Any]? {
-        if let plain = try? JSONSerialization.jsonObject(with: data) as? [String: Any], plain["solar"] != nil { lastJSON = plain; return plain }
+    static func open(_ data: Data, remember: Bool = true) -> [String: Any]? {
+        if let plain = try? JSONSerialization.jsonObject(with: data) as? [String: Any], plain["solar"] != nil {
+            if remember { lastJSON = plain }
+            return plain
+        }
         guard let box = try? JSONDecoder().decode(Box.self, from: data), let salt = Data(base64Encoded: box.salt) else { return nil }
         var key = KeyCache.load(salt: box.salt)
         if key == nil, let p = SharedVault.passphrase, let k = SolarCrypto.key(passphrase: p, salt: salt, iterations: box.iter) {
             key = k; KeyCache.save(k, salt: box.salt)
         }
         guard let key, let raw = try? SolarCrypto.open(box, key: key) else { return nil }
-        lastBox = box; lastKey = key
         let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any]
-        if json != nil { lastJSON = json }
+        if remember {
+            lastBox = box; lastKey = key
+            if json != nil { lastJSON = json }
+        }
         return json
     }
 
@@ -208,9 +224,11 @@ struct Snapshot: Codable {
     }
     func cache() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "snapshot") } }
 
-    /// Builds today's snapshot from data.json and the forecast.
-    static func build(from json: [String: Any]? = nil) async -> Snapshot? {
+    /// Builds today's snapshot from data.json and the forecast. With light, it reads the small now.json
+    /// (and data.json only if that fails): for the widgets, Top Shelf and Siri, which draw nothing else.
+    static func build(from json: [String: Any]? = nil, light: Bool = false) async -> Snapshot? {
         var data = json
+        if data == nil, light { data = await SolarCrypto.latestNow() }
         if data == nil { data = await SolarCrypto.latest() }
         guard let data, let s = data["solar"] as? [String: Any] else { return nil }
         let w = data["weather"] as? [String: Any] ?? [:]
@@ -300,8 +318,7 @@ struct Snapshot: Codable {
 
 enum SK {
     static func day(_ d: Date) -> String {
-        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.timeZone = SolarConfig.tz; f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: d)
+        formatter("yyyy-MM-dd").string(from: d)
     }
     // Making a DateFormatter is slow (a Month screen was making tens of thousands), so each
     // format is made once and reused. DateFormatter is safe to share across threads.

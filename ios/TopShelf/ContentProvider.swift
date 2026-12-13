@@ -6,7 +6,7 @@ import SwiftUI
 
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
-        guard let s = await Snapshot.build() ?? Snapshot.cached() else { return nil }
+        guard let s = await Snapshot.build(light: true) ?? Snapshot.cached() else { return nil }
         s.cache()
         guard let url = await render(s) else { return nil }
         let item = TVTopShelfItem(identifier: "now")

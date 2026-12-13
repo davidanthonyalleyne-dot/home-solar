@@ -336,6 +336,31 @@ def test_bad_files():
     check("NaN" not in json.dumps(build._finite({"a": [float("nan"), 1.5, {"b": float("inf")}]})), "the last check before publishing removes NaN")
 
 
+def test_now_file():
+    """now.json carries what the widgets read (Snapshot.build in WidgetData.swift) and stays small."""
+    import build
+    today = dt.date(2026, 12, 13)
+    days = [(today - dt.timedelta(days=i)).isoformat() for i in range(900)]
+    data = {"generated": "x", "repo": "r", "uploadToken": "secret",
+            "solar": {"updated": "u", "todayDate": days[0], "nowKw": 1.2, "today": 5.0, "month": 40.0, "year": 3000.0, "lifetime": 14000.0,
+                      "todayCurve": [["09:00", 0.4]], "daily": {d: 9.5 for d in days}, "hours": {d: [0.1] * 24 for d in days[:400]},
+                      "inverter": {"serial": "S"}},
+            "weather": {"lat": 43.6, "lon": -79.4, "factor": 0.6, "tomorrow": "t", "current": {"temp": 1},
+                        "daily": {d: [1, -2, 3, 4.0, 6.5, 0] for d in days}},
+            "money": {"months": {f"2026-{m:02d}": {"grid": 100, "saved": 30, "without": 130} for m in range(1, 13)}},
+            "hydro": {d: [1, 2] for d in days}, "bills": {"2026-11": {}}}
+    n = build.now_subset(data, today)
+    check(set(n) == {"generated", "solar", "weather", "money"}, f"only what the widgets draw: {sorted(n)}")
+    for k in ("updated", "todayDate", "nowKw", "today", "month", "todayCurve", "daily"):
+        check(k in n["solar"], f"now.json has solar.{k}")
+    check("hours" not in n["solar"] and "inverter" not in n["solar"], "no history by the hour, no equipment")
+    check(len(n["solar"]["daily"]) == 36 and days[30] in n["solar"]["daily"] and len(n["weather"]["daily"]) == 36, "five weeks of days")
+    check(all(k in n["weather"] for k in ("lat", "lon", "factor", "tomorrow", "current")), "the weather the forecast needs")
+    check(sorted(n["money"]["months"]) == ["2026-10", "2026-11", "2026-12"], "the newest three months of costs")
+    small, big = len(json.dumps(n)), len(json.dumps(data))
+    check(small < 6000 and small * 20 < big, f"small: {small} bytes against {big}")
+
+
 def test_water():
     """The Rheem water heater: reading EcoNet's replies, the sums, and never stopping the update."""
     import water

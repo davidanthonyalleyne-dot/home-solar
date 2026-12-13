@@ -28,7 +28,7 @@ struct SolarControl: ControlWidget {
     struct Provider: ControlValueProvider {
         var previewValue: Value { Value(now: "1.8 kW", today: "9.6 kWh today") }
         func currentValue() async throws -> Value {
-            guard let s = await Snapshot.build() ?? Snapshot.cached() else { return Value(now: "Solar", today: "Open to unlock") }
+            guard let s = await Snapshot.build(light: true) ?? Snapshot.cached() else { return Value(now: "Solar", today: "Open to unlock") }
             s.cache()
             return Value(now: "\(String(format: "%.1f", s.nowKw)) kW", today: "\(SK.kwh(s.todayKwh)) kWh today")
         }

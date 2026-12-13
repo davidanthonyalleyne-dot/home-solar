@@ -1,3 +1,3 @@
-What's new in 1.13.3
-- Settings, Security has a Show passphrase button. It asks for Face ID, Touch ID or your passcode first, and hides the passphrase again after a minute.
-- Use it to set up Solar on another device.
+What's new in 1.13.4
+- Widgets, Siri and the Apple TV's Top Shelf now read a small file of a few KB, not the whole data file, so they refresh faster and use far less data.
+- Screens draw a little faster: numbers are formatted with less work.

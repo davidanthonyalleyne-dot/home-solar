@@ -959,6 +959,24 @@ def encrypt_data(data, salt=None):
     return {"v": 1, "kdf": "PBKDF2-SHA256", "iter": KDF_ITER, "salt": b64(salt), "iv": b64(iv), "ct": b64(ct)}
 
 
+def now_subset(data, today=None):
+    """What the widgets, the Apple TV's Top Shelf and Siri draw from: today's numbers and curve, the last
+    five weeks of daily totals and weather (enough for this month's days and the expected-output factor),
+    and the newest months' costs. A few KB where data.json is hundreds, published as now.json."""
+    s, w = data.get("solar") or {}, data.get("weather") or {}
+    today = today or dt.datetime.now(TZ).date()
+    cut = (today - dt.timedelta(days=35)).isoformat()
+    recent = lambda d: {k: v for k, v in (d or {}).items() if k >= cut} if isinstance(d, dict) else {}
+    flat = lambda d: {k: v for k, v in d.items() if not isinstance(v, (dict, list))}
+    months = ((data.get("money") or {}).get("months") or {})
+    return {
+        "generated": data.get("generated"),
+        "solar": {**flat(s), "todayCurve": s.get("todayCurve") or [], "daily": recent(s.get("daily"))},
+        "weather": {**flat(w), "current": w.get("current"), "daily": recent(w.get("daily"))},
+        "money": {"months": {k: months[k] for k in sorted(months)[-3:]}},
+    }
+
+
 def unseal(box):
     """Bytes of a file the app encrypted with the session key (see seal() in lock.js)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -1773,6 +1791,18 @@ def main():
         out = _finite(data)
         log("::warning::SITE_PASSPHRASE isn't set, so data.json is published unencrypted")
     (OUT / "data.json").write_text(json.dumps(out, separators=(",", ":")))
+    # the small file, opened with the same key as data.json
+    small = now_subset(data)
+    if _passphrase():
+        small = encrypt_data(small, base64.b64decode(out["salt"]))
+    else:
+        small = _finite(small)
+    (OUT / "now.json").write_text(json.dumps(small, separators=(",", ":")))
+    # sizes only, never values: which parts of data.json take the room
+    size = lambda v: len(json.dumps(_finite(v), separators=(",", ":")))
+    parts = sorted(((size(v), k) for k, v in data.items()), reverse=True)[:8]
+    log(f"data.json {(OUT / 'data.json').stat().st_size // 1024} KB, now.json {(OUT / 'now.json').stat().st_size // 1024} KB; "
+        + ", ".join(f"{k} {n // 1024} KB" for n, k in parts))
     gh_output("token_lost", "true" if token_lost else "false")
     log(f"built _site/ with {len(hydro)} hydro days, solar {'connected' if solar and solar.get('connected') else 'not connected'}")
 

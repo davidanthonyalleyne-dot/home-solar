@@ -37,11 +37,11 @@ struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), snap: .sample) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         if context.isPreview { return completion(Entry(date: Date(), snap: Snapshot.cached() ?? .sample)) }
-        Task { completion(Entry(date: Date(), snap: await Snapshot.build() ?? Snapshot.cached())) }
+        Task { completion(Entry(date: Date(), snap: await Snapshot.build(light: true) ?? Snapshot.cached())) }
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
-            var snap = await Snapshot.build()
+            var snap = await Snapshot.build(light: true)
             if let snap { snap.cache() } else { snap = Snapshot.cached() }
             let now = Date()
             var entries = [Entry(date: now, snap: snap)]
