@@ -294,7 +294,7 @@ struct SettingsPage: View {
                     }
                 } footer: {
                     Text(revealNote ?? (shown != nil ? "Hides again after a minute, or when you leave this page."
-                                        : "Asks for \(Bio.name) first. Use it to set up Solar on another device, like a Mac."))
+                                        : "Asks for Face ID or your passcode first. Use it to set up Solar on another device, like a Mac."))
                 }
             }
             Section { Button("Sign out", role: .destructive, action: onLock) } footer: { Text("Solar stays signed in until you sign out here.") }
