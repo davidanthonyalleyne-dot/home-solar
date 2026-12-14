@@ -336,6 +336,53 @@ def test_bad_files():
     check("NaN" not in json.dumps(build._finite({"a": [float("nan"), 1.5, {"b": float("inf")}]})), "the last check before publishing removes NaN")
 
 
+def test_archive():
+    """Hourly days leaving the 400-day window go to a monthly archive file, never to nothing."""
+    import os
+    root, had = build.ROOT, os.environ.get("SITE_PASSPHRASE")
+    today = dt.date(2026, 12, 13)
+    hrs = {(today - dt.timedelta(days=i)).isoformat(): [round(i / 100, 2)] * 24 for i in range(520)}
+    cut = (today - dt.timedelta(days=400)).isoformat()   # 2025-11-08
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            build.ROOT = Path(tmp)
+            os.environ.pop("SITE_PASSPHRASE", None)
+            check(min(build.archive_hours("water", hrs, today)) == cut and not (Path(tmp) / "data").exists(),
+                  "without the passphrase nothing is written, the window is just trimmed")
+            os.environ["SITE_PASSPHRASE"] = "for-this-test-only"
+            kept = build.archive_hours("water", hrs, today)
+            folder = Path(tmp) / "data" / "archive" / "water"
+            files = sorted(f.stem for f in folder.glob("*.enc"))
+            check(files == ["2025-07", "2025-08", "2025-09", "2025-10"], f"one file for each whole month out of the window: {files}")
+            check(min(kept) == "2025-11-01" and max(kept) == today.isoformat(), f"the part month rides along until it's whole: {min(kept)}")
+            back = {}
+            for ym in files:
+                back.update(build.read_private(f"data/archive/water/{ym}.json"))
+            check(set(back) | set(kept) == set(hrs) and all(back[d] == hrs[d] for d in back), "every day is in the archive or still carried, unchanged")
+            check(set(json.loads((folder / "2025-10.enc").read_text())) == {"v", "kdf", "iter", "salt", "iv", "ct"}, "the files are encrypted")
+            before = {f.name: f.read_bytes() for f in folder.glob("*.enc")}
+            again = build.archive_hours("water", {**kept, "2025-10-05": [9.0] * 24}, today)
+            check({f.name: f.read_bytes() for f in folder.glob("*.enc")} == before and "2025-10-05" not in again,
+                  "a month already archived is not rewritten, and an archived day is not overwritten")
+            (folder / "1990-01.enc").write_text("{}")
+            build.archive_hours("water", {**kept, "2025-09-30": [1.0] * 24, "2025-06-30": [1.0] * 24}, today)
+            check(not (folder / "1990-01.enc").exists() and (folder / "2025-06.enc").exists(), "files past 10,000 days are dropped, new old days are filed")
+            # if the file can't be written, the days are carried, not lost
+            real = build.write_private
+            build.write_private = lambda *a, **k: (_ for _ in ()).throw(OSError("disk"))
+            try:
+                stuck = build.archive_hours("solar", hrs, today)
+            finally:
+                build.write_private = real
+            check(set(stuck) == set(hrs), "a failed write keeps every day")
+    finally:
+        build.ROOT = root
+        if had is None:
+            os.environ.pop("SITE_PASSPHRASE", None)
+        else:
+            os.environ["SITE_PASSPHRASE"] = had
+
+
 def test_water():
     """The Rheem water heater: reading EcoNet's replies, the sums, and never stopping the update."""
     import water

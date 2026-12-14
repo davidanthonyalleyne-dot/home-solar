@@ -348,9 +348,58 @@ def _by_hour(qh):
     return [round(x, 2) for x in out]
 
 
+ARCHIVE_AFTER = 400    # days kept hour by hour in data.json, which every refresh downloads
+ARCHIVE_MAX = 10000    # days kept in the archive after that (about 27 years)
+
+
+def archive_hours(kind, hrs, today):
+    """Hour-by-hour days that have left the 400-day window are moved into data/archive/<kind>/<YYYY-MM>.json
+    (encrypted and saved in the repository like the meter files), not thrown away. A month is written once
+    every day of it is out of the window, so each file is written a single time and the repository doesn't
+    grow with rewrites; until then its days ride along in data.json. Returns the days to keep carrying.
+    Nothing is dropped unless it has been read back from its archive file."""
+    cut = (today - dt.timedelta(days=ARCHIVE_AFTER)).isoformat()
+    old = {d: h for d, h in hrs.items() if d < cut}
+    keep = {d: hrs[d] for d in sorted(hrs) if d >= cut}
+    if not old:
+        return keep
+    if not _passphrase():   # nothing private is ever written unencrypted: without the passphrase, just trim
+        return keep
+    try:
+        folder = ROOT / "data" / "archive" / kind
+        moved = 0
+        for ym in sorted({d[:7] for d in old}):
+            y, m = int(ym[:4]), int(ym[5:7])
+            month_end = (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+            mine = {d: h for d, h in old.items() if d[:7] == ym}
+            if month_end >= cut:      # part of the month is still in the window: wait for the rest
+                keep.update(mine)
+                continue
+            path = f"data/archive/{kind}/{ym}.json"
+            have = read_private(path) or {}
+            want = {**mine, **have}   # a day already archived is never overwritten
+            if want != have:
+                folder.mkdir(parents=True, exist_ok=True)
+                write_private(path, dict(sorted(want.items())))
+            saved = read_private(path) or {}
+            if all(d in saved for d in mine):
+                moved += len(mine)
+            else:                     # couldn't confirm the file: keep carrying the days and try again next run
+                keep.update(mine)
+        if moved:
+            log(f"archive: {moved} {kind} day(s) moved out of data.json")
+            floor = (today - dt.timedelta(days=ARCHIVE_MAX)).isoformat()[:7]
+            for f in folder.glob("*.enc"):
+                if f.stem < floor:
+                    f.unlink()
+        return dict(sorted(keep.items()))
+    except Exception as e:  # an archive problem must never cost data or fail the build: carry everything
+        log(f"::warning::archive of {kind} hours skipped ({type(e).__name__})")
+        return {d: hrs[d] for d in sorted(hrs)}
+
+
 def _keep_hours(hrs, today):
-    cut = (today - dt.timedelta(days=400)).isoformat()
-    return {k: hrs[k] for k in sorted(hrs) if k >= cut}
+    return archive_hours("solar", hrs, today)
 
 
 def fetch_daily(token, start, end, monthly=False):
@@ -1682,8 +1731,7 @@ def read_water(prev, solar, hydro):
         now = dt.datetime.now(TZ)
         if creds:
             state = water.refresh(state, creds, now, log)
-        cutoff = (now.date() - dt.timedelta(days=400)).isoformat()
-        state["hours"] = {d: hs for d, hs in state["hours"].items() if d >= cutoff}
+        state["hours"] = archive_hours("water", state["hours"], now.date())
         if _passphrase():
             (ROOT / WATER_CACHE).parent.mkdir(exist_ok=True)
             write_private(WATER_CACHE, state)
